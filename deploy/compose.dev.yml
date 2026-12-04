@@ -3,7 +3,7 @@ name: voltmap-dev
 
 services:
   db:
-    image: postgis/postgis:16-3.5
+    image: imresamu/postgis:16-3.5
     environment:
       POSTGRES_DB: voltmap
       POSTGRES_USER: voltmap
