@@ -2,8 +2,9 @@
 export
 
 COMPOSE_DEV := docker compose -f deploy/compose.dev.yml
+COMPOSE_FULL := docker compose --env-file .env -f deploy/compose.yml -f deploy/compose.local.yml
 
-.PHONY: db db-down db-shell api web test migrate migrate-down migrate-status migrate-new
+.PHONY: db db-down db-shell api web test up down migrate migrate-down migrate-status migrate-new
 
 db:
 	$(COMPOSE_DEV) up -d --wait
@@ -34,3 +35,9 @@ migrate-status:
 
 migrate-new:
 	cd api && go run ./cmd/migrate new $(NAME)
+
+up:
+	$(COMPOSE_FULL) up -d --build --wait
+
+down:
+	$(COMPOSE_FULL) down

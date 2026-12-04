@@ -1,0 +1,9 @@
+# Runs the production stack on this machine with locally built images:
+# make up, then open https://localhost (self-signed certificate).
+services:
+  api:
+    image: voltmap-api:local
+    build: ../api
+  web:
+    image: voltmap-web:local
+    build: ../web
