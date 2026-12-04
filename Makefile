@@ -3,7 +3,7 @@ export
 
 COMPOSE_DEV := docker compose -f deploy/compose.dev.yml
 
-.PHONY: db db-down db-shell api test
+.PHONY: db db-down db-shell api test migrate migrate-down migrate-status migrate-new
 
 db:
 	$(COMPOSE_DEV) up -d --wait
@@ -19,3 +19,15 @@ api:
 
 test:
 	cd api && go test ./...
+
+migrate:
+	cd api && go run ./cmd/migrate up
+
+migrate-down:
+	cd api && go run ./cmd/migrate down
+
+migrate-status:
+	cd api && go run ./cmd/migrate status
+
+migrate-new:
+	cd api && go run ./cmd/migrate new $(NAME)
