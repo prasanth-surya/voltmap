@@ -4,7 +4,7 @@ export
 COMPOSE_DEV := docker compose -f deploy/compose.dev.yml
 COMPOSE_FULL := docker compose --env-file .env -f deploy/compose.yml -f deploy/compose.local.yml
 
-.PHONY: db db-down db-shell api web test up down migrate migrate-down migrate-status migrate-new
+.PHONY: db db-down db-shell api web test up down seed migrate migrate-down migrate-status migrate-new
 
 db:
 	$(COMPOSE_DEV) up -d --wait
@@ -23,6 +23,9 @@ web:
 
 test:
 	cd api && go test ./...
+
+seed:
+	cd api && go run ./cmd/seed
 
 migrate:
 	cd api && go run ./cmd/migrate up
