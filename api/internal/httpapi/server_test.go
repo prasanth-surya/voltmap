@@ -35,8 +35,8 @@ func TestHealthChecks(t *testing.T) {
 			if rec.Code != tt.status {
 				t.Errorf("status = %d, want %d", rec.Code, tt.status)
 			}
-			if rec.Header().Get("X-Request-Id") == "" {
-				t.Error("missing X-Request-Id header")
+			if id := rec.Header().Get("X-Request-Id"); len(id) != 16 {
+				t.Errorf("X-Request-Id = %q, want 16 hex chars", id)
 			}
 		})
 	}

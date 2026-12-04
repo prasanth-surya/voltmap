@@ -3,6 +3,8 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -19,8 +21,7 @@ type Pinger interface {
 
 func NewRouter(log zerolog.Logger, db Pinger) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID)
-	r.Use(echoRequestID)
+	r.Use(requestID)
 	r.Use(requestLogger(log))
 	r.Use(middleware.Recoverer)
 
@@ -40,10 +41,17 @@ func NewRouter(log zerolog.Logger, db Pinger) http.Handler {
 	return r
 }
 
-func echoRequestID(next http.Handler) http.Handler {
+// requestID gives every request a random id, echoed in X-Request-Id and
+// stored where middleware.GetReqID finds it. chi's own RequestID embeds the
+// hostname, which should not leave the server.
+func requestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Request-Id", middleware.GetReqID(r.Context()))
-		next.ServeHTTP(w, r)
+		var b [8]byte
+		_, _ = rand.Read(b[:])
+		id := hex.EncodeToString(b[:])
+		w.Header().Set("X-Request-Id", id)
+		ctx := context.WithValue(r.Context(), middleware.RequestIDKey, id)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
