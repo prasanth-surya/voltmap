@@ -1,0 +1,74 @@
+name: Deploy
+
+# Runs after CI passes on main: builds arm64 images for the server, pushes
+# them to GHCR, then restarts the stack on the VM over SSH.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    # Only pushes to this repo. The branches filter alone also matches pull
+    # requests from forks whose branch happens to be called main.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        app: [api, web]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.app }}
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/voltmap-${{ matrix.app }}:${{ github.event.workflow_run.head_sha }}
+            ghcr.io/${{ github.repository_owner }}/voltmap-${{ matrix.app }}:latest
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    env:
+      VM_HOST: ${{ secrets.VM_HOST }}
+    steps:
+      - name: Server not set up yet
+        if: env.VM_HOST == ''
+        run: echo "VM_HOST secret is not set. Images are pushed; nothing to deploy."
+      - uses: actions/checkout@v7
+        if: env.VM_HOST != ''
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Copy config and restart the stack
+        if: env.VM_HOST != ''
+        env:
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          TAG: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+          scp deploy/compose.yml deploy/Caddyfile "$VM_USER@$VM_HOST:/opt/voltmap/"
+          ssh "$VM_USER@$VM_HOST" "cd /opt/voltmap && export TAG=$TAG && docker compose pull && docker compose up -d --remove-orphans && docker image prune -f"
