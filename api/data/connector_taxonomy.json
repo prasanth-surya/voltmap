@@ -1,0 +1,12 @@
+[
+  { "code": "ccs2",         "name": "CCS2",          "current": "dc",      "sort_order": 10 },
+  { "code": "type2",        "name": "Type 2",        "current": "ac",      "sort_order": 20 },
+  { "code": "chademo",      "name": "CHAdeMO",       "current": "dc",      "sort_order": 30 },
+  { "code": "bharat_dc001", "name": "Bharat DC-001", "current": "dc",      "sort_order": 40 },
+  { "code": "bharat_ac001", "name": "Bharat AC-001", "current": "ac",      "sort_order": 50 },
+  { "code": "gbt_dc",       "name": "GB/T DC",       "current": "dc",      "sort_order": 60 },
+  { "code": "socket_15a",   "name": "15 A socket",   "current": "ac",      "sort_order": 70 },
+  { "code": "type1",        "name": "Type 1",        "current": "ac",      "sort_order": 80 },
+  { "code": "proprietary",  "name": "Proprietary",   "current": "mixed",   "sort_order": 90 },
+  { "code": "unknown",      "name": "Unknown",       "current": "unknown", "sort_order": 100 }
+]
