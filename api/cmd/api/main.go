@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"net/http"
 	"os"
@@ -10,10 +11,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/rs/zerolog"
+
 	"github.com/prasanth-surya/voltmap/api/internal/config"
 	"github.com/prasanth-surya/voltmap/api/internal/httpapi"
 	"github.com/prasanth-surya/voltmap/api/internal/logging"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
+	"github.com/prasanth-surya/voltmap/api/migrations"
 )
 
 func main() {
@@ -24,6 +30,9 @@ func main() {
 }
 
 func run() error {
+	migrate := flag.Bool("migrate", false, "apply database migrations before serving")
+	flag.Parse()
+
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -38,6 +47,12 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
+
+	if *migrate {
+		if err := applyMigrations(ctx, log, pool); err != nil {
+			return err
+		}
+	}
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -63,4 +78,22 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+func applyMigrations(ctx context.Context, log zerolog.Logger, pool *pgxpool.Pool) error {
+	db := stdlib.OpenDBFromPool(pool) // closing db leaves the pool open
+	defer db.Close()
+
+	p, err := migrations.NewProvider(db)
+	if err != nil {
+		return err
+	}
+	results, err := p.Up(ctx)
+	for _, r := range results {
+		log.Info().Str("migration", r.Source.Path).Dur("took", r.Duration).Msg("applied")
+	}
+	if err != nil {
+		return fmt.Errorf("migrations: %w", err)
+	}
+	return nil
 }
