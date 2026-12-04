@@ -1,0 +1,59 @@
+// Package config reads the API's settings from the environment.
+// It is the only package that calls os.Getenv.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+)
+
+type Config struct {
+	Env         string // development, production or test
+	HTTPAddr    string
+	DatabaseURL string
+	LogLevel    string
+}
+
+// Load reads the environment and reports every problem at once, so a bad
+// deploy fails with the full list instead of one variable at a time.
+func Load() (Config, error) {
+	c := Config{
+		Env:         getenv("APP_ENV", "development"),
+		HTTPAddr:    getenv("HTTP_ADDR", ":8080"),
+		DatabaseURL: os.Getenv("DATABASE_URL"),
+		LogLevel:    getenv("LOG_LEVEL", "info"),
+	}
+
+	var problems []string
+	if c.DatabaseURL == "" {
+		problems = append(problems, "DATABASE_URL is required")
+	}
+	if !oneOf(c.Env, "development", "production", "test") {
+		problems = append(problems, fmt.Sprintf("APP_ENV must be development, production or test, got %q", c.Env))
+	}
+	if !oneOf(c.LogLevel, "debug", "info", "warn", "error") {
+		problems = append(problems, fmt.Sprintf("LOG_LEVEL must be debug, info, warn or error, got %q", c.LogLevel))
+	}
+	if len(problems) > 0 {
+		return Config{}, errors.New("config: " + strings.Join(problems, "; "))
+	}
+	return c, nil
+}
+
+func getenv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func oneOf(v string, allowed ...string) bool {
+	for _, a := range allowed {
+		if v == a {
+			return true
+		}
+	}
+	return false
+}
