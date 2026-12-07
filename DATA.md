@@ -1,6 +1,6 @@
 # Data
 
-Voltmap builds its station list from public sources. Each source is imported as raw records, then a canonicaliser matches records that describe the same place and merges them into one station.
+Voltmap builds its station list from open sources. Each source is imported as raw records; a matcher then finds records that describe the same place and merges them into one station.
 
 Numbers below are from a local run on 7 December 2026, after a full rebuild from all three sources.
 
@@ -10,73 +10,89 @@ Numbers below are from a local run on 7 December 2026, after a full rebuild from
 |---|---|---|---|
 | [Open Charge Map](https://openchargemap.org) | API, one request for all of India, then changes since the last run | ODbL | nightly |
 | [OpenStreetMap](https://www.openstreetmap.org) | Overpass query for `amenity=charging_station` inside India | ODbL | weekly |
-| [BEE](https://beeindia.gov.in) public charging station list | JSON extracted from BEE's PDF by the [`shrinivas-sn/ev-charging-stations-api`](https://github.com/shrinivas-sn/ev-charging-stations-api) mirror (commit `7723b7c`), imported with `make import SRC=bee FILE=...` | none published; credited to BEE | by hand when BEE publishes a new list |
+| [BEE](https://beeindia.gov.in) list of public charging stations | JSON extracted from BEE's PDF by the [`shrinivas-sn/ev-charging-stations-api`](https://github.com/shrinivas-sn/ev-charging-stations-api) mirror (commit `7723b7c`) | none published; credited to BEE | by hand when BEE publishes a new list |
 
-Not used: the community merged dataset `reclaimchennai/india-ev-charging-dataset`. It is ODbL, but most of its records come from operator apps (ChargeZone, Ather Grid, Bolt.Earth, MG eHUB and others) and it does not say how they were collected. Voltmap does not take data from operator apps.
+BEE is the Bureau of Energy Efficiency, under India's Ministry of Power. Its list is the official register of public charging stations.
+
+Not used: the community merged dataset `reclaimchennai/india-ev-charging-dataset`. It is ODbL, but most of its records come from operator apps (ChargeZone, Ather Grid, Bolt.Earth, MG eHUB and others) and it does not say how they were collected. Voltmap takes no data from operator apps.
 
 ## What each source gives
 
-**Open Charge Map:** 2,020 stations in India. 2,018 are stored; 2 have coordinates outside India (one in the Gulf with an Ahmedabad pincode). 42 are marked not operational, planned or removed. Operator names come from OCM's reference data; 628 listings name no operator, though many say it in the station name ("Tata Power Charging Station"), which the canonicaliser uses.
+**Open Charge Map:** 2,020 stations in India. 2,018 are stored; 2 have coordinates outside India (one in the Gulf with an Ahmedabad pincode). 42 are marked not operational, planned or removed. 628 listings name no operator, though many say it in the station name ("Tata Power Charging Station"), which the matcher uses.
 
-**BEE:** the list "till 26th October 2025" has 29,184 stations. 14,788 serve only two- and three-wheelers and 115 have coordinates the mirror flags as broken (often the longitude copied from the latitude); both are skipped, leaving 14,387. BEE names the site owner (BPCL, HPCL, IOCL, KSEB) rather than the network running the chargers, and gives no station names, so a BEE-only station is shown as "operator, town". Power is per gun, which is what a car gets; Bharat DC-001 guns listed above 20 kW lose their power value.
+**BEE:** the list "till 26th October 2025" has 29,184 stations. Skipped: 14,788 that serve only two- and three-wheelers, 115 whose coordinates the mirror flags as broken (often the longitude copied from the latitude), and 13 more whose pins fall outside India's land, such as "Meerut" in Tibet. That leaves 14,374. BEE names the site owner (BPCL, HPCL, IOCL, KSEB) rather than the network running the chargers, and gives no station names, so a station only BEE lists is shown as "operator, town". Power is per gun, which is what a car gets; Bharat DC-001 guns listed above 20 kW lose their power value, because the standard does not go that high.
 
-**OpenStreetMap:** 652 elements. 34 are dropped because a car cannot use them: bus depots, scooter battery swap points with no plug, and stations tagged `motorcar=no`. Of the 618 kept, only 40 list a plug type and 443 list no connectors at all. OSM's value is in stations other sources miss and in confirming positions.
+**OpenStreetMap:** 652 elements. 34 are dropped because a car cannot use them: bus depots, scooter battery swap points with no plug, and stations tagged `motorcar=no`. Of the 618 kept, only 40 list a plug type and 443 list no plugs at all. OSM's value is in stations other sources miss and in confirming positions.
+
+Every position is checked against India's land boundary ([Natural Earth](https://www.naturalearthdata.com), India's view), widened by 3 km so coastal stations whose pins sit just offshore are kept.
 
 ## Matching
 
-A record joins an existing station when it is close and nothing contradicts it:
+Each new record is scored against stations within 300 m:
 
-- Score = 0.45 distance + 0.25 operator + 0.20 name similarity + 0.10 connector overlap, over candidates within 300 m.
-- 0.80 or more and under 75 m: matched. 0.65 to 0.80: matched and queued for review. 0.50 to 0.65: kept apart and queued for review.
-- Records with no name, operator or plugs cannot reach 0.65 however close they are. Within 15 m they match; within 40 m they match and are queued for review; unless both sides name different operators or list different plugs.
-- Two records from the same source never match.
+```
+score = 0.45 × distance + 0.25 × operator + 0.20 × name similarity + 0.10 × plug overlap
+```
 
-Fields come from the highest-ranked source that has a value: manual edits, OCPI feeds, Delhi EV, Open Charge Map, BEE, OpenStreetMap, community.
+- 0.80 or more and under 75 m apart: merged. 0.65 to 0.80: merged and sent to review. 0.50 to 0.65: kept apart and sent to review.
+- Records with no name, operator or plugs can't match on similarity, so distance decides: within 15 m they merge; within 40 m they merge and go to review. Neither applies if the two name different operators or list different plugs.
+- Two records from the same source never merge.
+- Fuel retailers and power utilities (BPCL, HPCL, IOCL, KSEB, BESCOM, MSEDCL) own sites that other networks run chargers on. Their names count as unknown when matching, so BEE's "BPCL" and Open Charge Map's "Statiq" on the same forecourt become one station, shown under Statiq.
 
-Fuel retailers and power utilities (BPCL, HPCL, IOCL, KSEB, BESCOM, MSEDCL) are marked as site hosts. A host's name counts as unknown when matching, so BEE's "BPCL" and OCM's "Statiq" on the same forecourt are one station, shown under the network.
-
-Results:
+Each field comes from the highest-ranked source that has a value: Open Charge Map, then BEE, then OpenStreetMap. Manual corrections and live operator feeds will rank above all three once they exist.
 
 | | |
 |---|---|
-| Stations | 16,537 (16,495 active) |
+| Stations | 16,524 (16,482 active) |
 | Built from more than one source | 454 |
-| Stations only BEE lists | 13,974 |
-| BEE records matched to an OCM or OSM station | 413 of 14,387 (43 confident, 370 for review) |
-| OSM records matched to an OCM station | 73 of 618 (30 confident, 43 for review) |
-| Open review items | 537 (413 matched, 124 kept apart) |
-| Stations with a known operator | 15,519 (94%) |
-| Stations with at least one connector of known power | 15,997 (97%) |
-| Active stations with a 50 kW or faster connector | 5,088 |
+| Listed only by BEE | 13,961 |
+| BEE records merged into an Open Charge Map or OSM station | 413 (43 confident, 370 for review) |
+| OSM records merged into an Open Charge Map station | 73 (30 confident, 43 for review) |
+| Open review items | 537 (413 merged, 124 kept apart) |
+| Stations with a known operator | 15,506 (94%) |
+| Stations with a plug of known power | 15,984 (97%) |
+| Active stations with a 50 kW or faster plug | 5,084 |
 
 ## Working status
 
-No open source in India says, live, whether a charger works. What the sources do say becomes dated evidence, and the status engine (`api/internal/status`) weighs it by kind and age:
+No open source in India says, live, whether a charger works. What the sources do say becomes dated evidence:
 
-| Evidence | Where it comes from | Weight | Fades over |
+| Evidence | Where it comes from | Weight | Time constant |
 |---|---|---|---|
-| Driver check-in | Open Charge Map check-ins ("charged successfully", "failed to charge") | 0.6 | about 2 months |
-| Confirmed | Open Charge Map's last verification of the status; OSM `check_date` | 0.5 | about 4 months |
-| Listing | The BEE list's date; an OSM element's last edit | 0.15 | about 8 months |
+| Driver check-in | Open Charge Map check-ins ("charged successfully", "failed to charge") | 0.6 | 60 days |
+| Confirmation | Open Charge Map's last verification; OSM `check_date` | 0.5 | 120 days |
+| Listing | The BEE list's date; an OSM element's last edit | 0.15 | 240 days |
 
-Weights decay exponentially. Confidence is the margin between working and not-working evidence over all of it, scaled down when little weight is left, so contradicting evidence reads as unknown. A station needs 0.4 to be called working or not working; below that the map shows what the newest evidence said and when. A listing alone tops out at 0.3: being on a list, or a mapper editing a node, never counts as a confirmation.
+The status engine (`api/internal/status`) adds up each side, with each item fading exponentially from the day it was made:
+
+```
+W = Σ working evidence   weight × e^(−age / time constant)
+B = Σ not-working evidence, the same way
+confidence = |W − B| / (W + B) × min(1, (W + B) / 0.5)
+```
+
+A station is called working, or not working, when confidence reaches 0.4. Below that the map shows what the newest evidence said and when. Contradicting evidence cancels out, and a listing alone never reaches 0.4: being on a list, or a mapper editing a node, is not a confirmation.
 
 Active stations on 7 December 2026:
 
-| | |
-|---|---|
-| Working (confirmed in the last few months) | 82 |
-| Listed as working (only listings, or confirmations older than that) | 16,401 |
-| Last reported not working | 12 |
-| No information | 0 |
+| Map | Meaning | Stations |
+|---|---|---|
+| Working | confirmed in the last few months | 82 |
+| Not confirmed | only listings, or confirmations older than that | 16,388 |
+| Last reported not working | the newest evidence says it failed, but it is old | 12 |
 
-Driver reports, and Delhi's live feed, are the next sources of status.
+Most stations can't be called working from open data alone. That needs driver reports, which Voltmap does not collect yet, or live operator feeds.
+
+## Running the imports
+
+- Open Charge Map needs a free API key in `OCM_API_KEY`.
+- OpenStreetMap: the main Overpass server asks automated jobs to use another instance, so the importer uses the public one at `maps.mail.ru` (change it with `OVERPASS_URL`). That instance is often busy; when the India query times out for longer than the importer's retries, the run fails and has to be run again.
+- BEE: download `backend/data/stations.json` from the mirror and run `make import SRC=bee FILE=stations.json`.
+
+Every import ends by rebuilding the stations it touched and recomputing every station's status.
 
 ## Known gaps
 
-- 1,325 of 31,014 charge points (4%) have an unknown plug type, all from Open Charge Map listings and OSM capacity tags.
-- Positions are only checked against India's bounding box, so a few pins with wrong coordinates land in Tibet or the Bay of Bengal. A check against India's land boundary would catch them.
-- The map loads every station at once: about 4.5 MB of JSON, 1 MB compressed. A smaller points-only response would cut that.
+- 1,325 of 30,998 charge points (4%) have an unknown plug type, from Open Charge Map listings and OSM capacity tags.
 - Open Charge Map's incremental API does not report deleted listings, so a removed station stays until a full import.
-- The main Overpass server asks automated jobs to use another instance. The importer defaults to the public instance at `maps.mail.ru`; set `OVERPASS_URL` to change it. That instance is often busy: the India query sometimes times out (HTTP 504) for several minutes, and the importer's retries may not outlast it; such a run fails and has to be run again.
-- No source here reports whether a charger works right now. That comes from driver reports.
+- The BEE list is from October 2025, and BEE publishes a new one irregularly.

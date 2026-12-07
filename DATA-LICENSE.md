@@ -8,7 +8,8 @@ Attribution:
 
 - Charging station data © [Open Charge Map](https://openchargemap.org) contributors, ODbL.
 - Charging station data and map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL.
-- Charging station data from the Bureau of Energy Efficiency (BEE), Ministry of Power, Government of India: "EV Public Charging Stations Data till 26th October 2025". BEE publishes no licence for this list; Voltmap uses it with attribution, and it is not an official BEE service.
+- Charging station data from the Bureau of Energy Efficiency (BEE), Ministry of Power, Government of India: "EV Public Charging Stations Data till 26th October 2025". BEE publishes no licence for this list; Voltmap uses it with attribution, and is not an official BEE service.
+- India's boundary, used to check station positions, is from [Natural Earth](https://www.naturalearthdata.com) (public domain).
 - Map tiles by [OpenFreeMap](https://openfreemap.org), built from OpenMapTiles and OpenStreetMap data.
 
-The map shows this attribution in its corner, and station pages name their sources.
+The map credits BEE, Open Charge Map and OpenStreetMap in its corner, and each station page names its sources.
