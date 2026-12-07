@@ -50,3 +50,23 @@ func TestDecide(t *testing.T) {
 		}
 	}
 }
+
+func TestDecideCandidate(t *testing.T) {
+	cases := []struct {
+		name string
+		c    Candidate
+		want Decision
+	}{
+		{"bare listing 5 m away", Candidate{DistM: 5}, Match},
+		{"bare listing 30 m away", Candidate{DistM: 30}, MatchNeedsReview},
+		{"bare listing 60 m away", Candidate{DistM: 60}, NewNeedsReview},
+		{"different operators 5 m apart", Candidate{DistM: 5, OperatorA: "statiq", OperatorB: "zeon"}, New},
+		{"different plugs 5 m apart", Candidate{DistM: 5, TypesA: []string{Type2}, TypesB: []string{CCS2}}, NewNeedsReview},
+		{"strong match keeps its own decision", Candidate{DistM: 10, NameSim: 1, OperatorA: "statiq", OperatorB: "statiq"}, Match},
+	}
+	for _, c := range cases {
+		if got := DecideCandidate(c.c); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

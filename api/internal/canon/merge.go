@@ -121,7 +121,7 @@ func Merge(records []sources.RawStation, aliases map[string]string) Merged {
 // higher-precedence source, which is often the site owner.
 func (m *Merged) mergeOperator(recs []sources.RawStation, aliases map[string]string) {
 	for _, r := range recs {
-		if slug := aliases[OperatorNorm(r.OperatorText)]; slug != "" {
+		if slug := ResolveOperator(r.OperatorText, aliases); slug != "" {
 			m.OperatorText, m.OperatorSlug = r.OperatorText, slug
 			m.FieldSources["operator"] = r.Source
 			return
@@ -140,25 +140,12 @@ func (m *Merged) mergeOperator(recs []sources.RawStation, aliases map[string]str
 	// Many listings leave the operator out but start the name with it:
 	// "Tata Power Charging Station".
 	for _, r := range recs {
-		if slug := operatorFromName(r.Name, aliases); slug != "" {
+		if slug := ResolveOperator(r.Name, aliases); slug != "" {
 			m.OperatorSlug = slug
 			m.FieldSources["operator"] = r.Source
 			return
 		}
 	}
-}
-
-// operatorFromName returns the operator whose alias is the longest run of
-// whole words at the start of name.
-func operatorFromName(name string, aliases map[string]string) string {
-	words := OperatorNorm(name)
-	best := ""
-	for alias := range aliases {
-		if len(alias) > len(best) && (words == alias || strings.HasPrefix(words, alias+" ")) {
-			best = alias
-		}
-	}
-	return aliases[best]
 }
 
 // Connectors are unioned by type and power. When sources disagree on how

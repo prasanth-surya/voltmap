@@ -130,7 +130,7 @@ func (c *canonicaliser) process(ctx context.Context, tx pgx.Tx, r record, res *R
 	if best != nil {
 		s := Score(best.Candidate)
 		score = &s
-		decision = Decide(s, best.DistM)
+		decision = DecideCandidate(best.Candidate)
 	}
 
 	var stationID, method string
@@ -201,7 +201,7 @@ func (c *canonicaliser) bestCandidate(ctx context.Context, tx pgx.Tx, r record) 
 	}
 	defer rows.Close()
 
-	own := Candidate{OperatorA: c.aliases[OperatorNorm(r.station.OperatorText)]}
+	own := Candidate{OperatorA: ResolveOperator(r.station.OperatorText, c.aliases)}
 	for _, conn := range r.station.Connectors {
 		own.TypesA = append(own.TypesA, conn.TypeCode)
 	}

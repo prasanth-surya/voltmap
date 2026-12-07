@@ -78,3 +78,30 @@ func Decide(score, distM float64) Decision {
 	}
 	return New
 }
+
+// DecideCandidate decides for a record and its best candidate. Sparse
+// listings, often from OSM with no name, operator or sockets, cannot score
+// 0.65 however close they are; when nothing in them contradicts the
+// station, closeness decides.
+func DecideCandidate(c Candidate) Decision {
+	d := Decide(Score(c), c.DistM)
+	if d >= MatchNeedsReview || conflicts(c) {
+		return d
+	}
+	switch {
+	case c.DistM <= 15:
+		return Match
+	case c.DistM <= 40:
+		return MatchNeedsReview
+	}
+	return d
+}
+
+// conflicts is true when both sides know the operator and disagree, or
+// both list connectors and share none.
+func conflicts(c Candidate) bool {
+	if c.OperatorA != "" && c.OperatorB != "" && c.OperatorA != c.OperatorB {
+		return true
+	}
+	return typeScore(c.TypesA, c.TypesB) == 0
+}

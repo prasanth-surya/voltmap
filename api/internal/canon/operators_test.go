@@ -59,3 +59,19 @@ func TestOperatorAliasesResolveRealNames(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveOperator(t *testing.T) {
+	aliases := map[string]string{"zeon": "zeon", "energy efficiency services limited": "eesl", "eesl": "eesl", "charge in": "mahindra"}
+	cases := map[string]string{
+		"Zeon":         "zeon",
+		"Zeon Network": "zeon",
+		"Energy Efficiency Services Limited (EESL)": "eesl",
+		"Charge India Pvt":                          "", // whole words only
+		"":                                          "",
+	}
+	for text, want := range cases {
+		if got := ResolveOperator(text, aliases); got != want {
+			t.Errorf("ResolveOperator(%q) = %q, want %q", text, got, want)
+		}
+	}
+}

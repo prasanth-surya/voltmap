@@ -3,6 +3,7 @@ package canon
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/prasanth-surya/voltmap/api/data"
 )
@@ -36,4 +37,21 @@ func AliasIndex(ops []Operator) map[string]string {
 		}
 	}
 	return index
+}
+
+// ResolveOperator finds the operator whose alias is the longest run of
+// whole words at the start of text, so "Zeon Network" resolves through the
+// alias "zeon". It returns "" when no alias fits.
+func ResolveOperator(text string, aliases map[string]string) string {
+	words := OperatorNorm(text)
+	if words == "" {
+		return ""
+	}
+	best := ""
+	for alias := range aliases {
+		if len(alias) > len(best) && (words == alias || strings.HasPrefix(words, alias+" ")) {
+			best = alias
+		}
+	}
+	return aliases[best]
 }
