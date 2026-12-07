@@ -95,3 +95,18 @@ func MergeConnectors(in []sources.RawConnector) []sources.RawConnector {
 	}
 	return out
 }
+
+// Normalise tidies a station from any source before it is stored. It
+// reports false for a station whose position is outside India.
+func Normalise(s sources.RawStation) (sources.RawStation, bool) {
+	if !InIndia(s.Lat, s.Lon) {
+		return s, false
+	}
+	s.Name = strings.TrimSpace(s.Name)
+	s.OperatorText = strings.TrimSpace(s.OperatorText)
+	s.Address = strings.TrimSpace(s.Address)
+	s.Lat, s.Lon = RoundCoord(s.Lat), RoundCoord(s.Lon)
+	s.Pincode = Pincode(s.Pincode, s.Address)
+	s.Connectors = MergeConnectors(s.Connectors)
+	return s, true
+}

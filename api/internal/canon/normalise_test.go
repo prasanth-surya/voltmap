@@ -114,3 +114,44 @@ func TestMergeConnectors(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalise(t *testing.T) {
+	kw := func(v float64) *float64 { return &v }
+	in := sources.RawStation{
+		Source:     "ocm",
+		ExternalID: "1",
+		Name:       "  Celectric EV Charging Station ",
+		Address:    "Dindori Road, Nashik 422004",
+		Pincode:    "",
+		Lat:        20.1276549999,
+		Lon:        73.8122940001,
+		Connectors: []sources.RawConnector{
+			{TypeCode: CCS2, PowerKW: kw(60), Quantity: 1},
+			{TypeCode: CCS2, PowerKW: kw(60), Quantity: 1},
+		},
+	}
+	got, ok := Normalise(in)
+	if !ok {
+		t.Fatal("rejected a station in Nashik")
+	}
+	if got.Name != "Celectric EV Charging Station" {
+		t.Errorf("Name = %q", got.Name)
+	}
+	if got.Lat != 20.127655 || got.Lon != 73.812294 {
+		t.Errorf("position = %v, %v", got.Lat, got.Lon)
+	}
+	if got.Pincode != "422004" {
+		t.Errorf("Pincode = %q, want it taken from the address", got.Pincode)
+	}
+	if len(got.Connectors) != 1 || got.Connectors[0].Quantity != 2 {
+		t.Errorf("connectors not merged: %+v", got.Connectors)
+	}
+	if len(in.Connectors) != 2 || in.Connectors[0].Quantity != 1 {
+		t.Error("Normalise changed its input")
+	}
+
+	in.Lat, in.Lon = 23.75, 53.32 // a pin in the Gulf
+	if _, ok := Normalise(in); ok {
+		t.Error("accepted a station outside India")
+	}
+}
