@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { emptyFilters, hasFilters, POWER_STEPS, type Filters } from "@/lib/filters";
-import { formatCount } from "@/lib/format";
+import { formatCount, formatDistance } from "@/lib/format";
 import type { Operator } from "@/lib/types";
 import { CheckIcon, ListIcon } from "./icons";
 
@@ -27,6 +27,8 @@ type Props = {
   operators: Operator[];
   total: number;
   inView: number;
+  nearest: { slug: string; metres: number } | null; // set when nothing is in view
+  onShowNearest: () => void;
   state: LoadState;
   onRetry: () => void;
   onList: () => void;
@@ -37,7 +39,7 @@ const chip =
 const chipOff = "border-border bg-card text-fg hover:border-fg/30";
 const chipOn = "border-fg bg-fg text-bg";
 
-export function FilterBar({ filters, onChange, operators, total, inView, state, onRetry, onList }: Props) {
+export function FilterBar({ filters, onChange, operators, total, inView, nearest, onShowNearest, state, onRetry, onList }: Props) {
   // On a phone, rare plugs, power and operator fold away so the map keeps
   // its room.
   const [more, setMore] = useState(false);
@@ -69,7 +71,16 @@ export function FilterBar({ filters, onChange, operators, total, inView, state, 
       <header className="flex items-start justify-between gap-3 px-4 pt-3">
         <div className="min-w-0">
           <h1 className="text-base leading-tight font-semibold tracking-tight">Voltmap</h1>
-          <Summary filters={filters} total={total} inView={inView} state={state} onRetry={onRetry} onClear={() => onChange(emptyFilters)} />
+          <Summary
+            filters={filters}
+            total={total}
+            inView={inView}
+            nearest={nearest}
+            state={state}
+            onRetry={onRetry}
+            onClear={() => onChange(emptyFilters)}
+            onShowNearest={onShowNearest}
+          />
         </div>
         <button
           type="button"
@@ -160,16 +171,20 @@ function Summary({
   filters,
   total,
   inView,
+  nearest,
   state,
   onRetry,
   onClear,
+  onShowNearest,
 }: {
   filters: Filters;
   total: number;
   inView: number;
+  nearest: { metres: number } | null;
   state: LoadState;
   onRetry: () => void;
   onClear: () => void;
+  onShowNearest: () => void;
 }) {
   const line = "mt-0.5 text-[13px] text-muted";
   const action = "font-medium text-fg underline decoration-fg/30 underline-offset-4 hover:decoration-fg";
@@ -200,17 +215,30 @@ function Summary({
       </p>
     );
   }
+  const clear = hasFilters(filters) && (
+    <>
+      {" · "}
+      <button type="button" onClick={onClear} className={action}>
+        Clear
+      </button>
+    </>
+  );
+  if (inView === 0 && nearest) {
+    return (
+      <p className={`${line} tabular-nums`} aria-live="polite">
+        None here · nearest {formatDistance(nearest.metres)}
+        {" · "}
+        <button type="button" onClick={onShowNearest} className={action}>
+          Show
+        </button>
+        {clear}
+      </p>
+    );
+  }
   return (
     <p className={`${line} tabular-nums`} aria-live="polite">
       {inView === total ? `${formatCount(total)} stations` : `${formatCount(inView)} here · ${formatCount(total)} in India`}
-      {hasFilters(filters) && (
-        <>
-          {" · "}
-          <button type="button" onClick={onClear} className={action}>
-            Clear
-          </button>
-        </>
-      )}
+      {clear}
     </p>
   );
 }

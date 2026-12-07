@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchConnectorTypes, fetchOperators, fetchPoints } from "@/lib/browser-api";
 import { emptyFilters, filtersToParams, parseFilters, pointsQuery, type Filters } from "@/lib/filters";
+import { nearestPoint } from "@/lib/geo";
 import type { ConnectorType, Operator, Point } from "@/lib/types";
 import { FilterBar, type LoadState } from "./filter-bar";
 import { Legend } from "./legend";
@@ -62,6 +63,11 @@ export function MapApp() {
     if (!view) return points.length;
     return points.filter(([, lon, lat]) => lon >= view.west && lon <= view.east && lat >= view.south && lat <= view.north).length;
   }, [points, view]);
+  // With nothing in view, the summary points to the closest match instead.
+  const nearest = useMemo(
+    () => (view && inView === 0 ? nearestPoint(points, view.lat, view.lon) : null),
+    [points, view, inView],
+  );
 
   const changeFilters = useCallback(
     (f: Filters) => writeURL(filtersToParams(f, new URLSearchParams(window.location.search))),
@@ -112,6 +118,8 @@ export function MapApp() {
           operators={operators}
           total={points.length}
           inView={inView}
+          nearest={nearest}
+          onShowNearest={() => nearest && select(nearest.slug)}
           state={state}
           onRetry={() => setAttempt((n) => n + 1)}
           onList={() => setListOpen((o) => !o)}
