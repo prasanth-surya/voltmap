@@ -69,8 +69,8 @@ func fetchAll(t *testing.T) map[string]sources.RawStation {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 7 {
-		t.Fatalf("got %d stations, want 7", len(got))
+	if len(got) != 9 {
+		t.Fatalf("got %d stations, want 9", len(got))
 	}
 	byID := map[string]sources.RawStation{}
 	for _, s := range got {
@@ -178,7 +178,7 @@ func TestFetchQuery(t *testing.T) {
 	if _, err := c.Fetch(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
-	for k, want := range map[string]string{"countrycode": "IN", "compact": "true", "verbose": "false"} {
+	for k, want := range map[string]string{"countrycode": "IN", "compact": "true", "verbose": "false", "includecomments": "true"} {
 		if got := f.lastQuery.Get(k); got != want {
 			t.Errorf("%s = %q, want %q", k, got, want)
 		}
@@ -203,8 +203,8 @@ func TestFetchRetriesOnRateLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 7 || f.poiCalls != 3 {
-		t.Errorf("got %d stations after %d calls, want 7 after 3", len(got), f.poiCalls)
+	if len(got) != 9 || f.poiCalls != 3 {
+		t.Errorf("got %d stations after %d calls, want 9 after 3", len(got), f.poiCalls)
 	}
 }
 
@@ -218,5 +218,47 @@ func TestFetchDoesNotRetryForbidden(t *testing.T) {
 	}
 	if f.poiCalls != 1 {
 		t.Errorf("poi called %d times, want 1", f.poiCalls)
+	}
+}
+
+func TestFetchEvidence(t *testing.T) {
+	got := fetchAll(t)
+	at := func(v string) time.Time {
+		ts, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ts
+	}
+	cases := []struct {
+		id   string
+		want []sources.Evidence
+	}{
+		{"472811", []sources.Evidence{{Kind: "verified", Status: "working", ObservedAt: at("2026-01-12T16:55:00Z")}}},
+		{"514454", []sources.Evidence{{Kind: "verified", Status: "broken", ObservedAt: at("2026-12-04T04:20:00Z")}}},
+		{"469383", []sources.Evidence{{Kind: "verified", Status: "broken", ObservedAt: at("2025-11-17T09:04:00Z")}}},
+		{"497874", []sources.Evidence{
+			{Kind: "verified", Status: "working", ObservedAt: at("2026-10-19T06:49:00Z")},
+			{Kind: "checkin", Status: "working", ObservedAt: at("2026-10-19T06:49:02.577Z"), Note: "Charged successfully"},
+		}},
+	}
+	for _, c := range cases {
+		s := got[c.id]
+		if len(s.Evidence) != len(c.want) {
+			t.Errorf("%s: evidence %+v, want %+v", c.id, s.Evidence, c.want)
+			continue
+		}
+		for i, w := range c.want {
+			e := s.Evidence[i]
+			if e.Kind != w.Kind || e.Status != w.Status || !e.ObservedAt.Equal(w.ObservedAt) || e.Note != w.Note {
+				t.Errorf("%s: evidence %d = %+v, want %+v", c.id, i, e, w)
+			}
+		}
+	}
+	if !got["469383"].Active {
+		t.Error("a temporarily unavailable station was marked inactive")
+	}
+	if raw := string(got["497874"].Raw); strings.Contains(raw, "UserComments") || strings.Contains(raw, "test-user") {
+		t.Error("check-ins, with user names, were kept in the raw record")
 	}
 }

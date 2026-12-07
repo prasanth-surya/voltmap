@@ -21,10 +21,11 @@ import (
 // Every charging station in India, ways and relations as their centre.
 // India has a few hundred, so one weekly query is enough; Overpass has no
 // way to report deletions, so incremental queries would miss removals.
+// "meta" adds each element's last edit time, used as evidence.
 const Query = `[out:json][timeout:240];` +
 	`area["ISO3166-1"="IN"][admin_level=2]->.in;` +
 	`nwr["amenity"="charging_station"](area.in);` +
-	`out center tags;`
+	`out center meta;`
 
 type Client struct {
 	URL       string // the interpreter endpoint
@@ -52,12 +53,13 @@ type response struct {
 }
 
 type element struct {
-	Type   string                      `json:"type"`
-	ID     int64                       `json:"id"`
-	Lat    float64                     `json:"lat"`
-	Lon    float64                     `json:"lon"`
-	Center *struct{ Lat, Lon float64 } `json:"center"`
-	Tags   map[string]string           `json:"tags"`
+	Type      string                      `json:"type"`
+	ID        int64                       `json:"id"`
+	Lat       float64                     `json:"lat"`
+	Lon       float64                     `json:"lon"`
+	Center    *struct{ Lat, Lon float64 } `json:"center"`
+	Timestamp *time.Time                  `json:"timestamp"`
+	Tags      map[string]string           `json:"tags"`
 }
 
 // Fetch always returns every station; since is ignored.
@@ -85,7 +87,11 @@ func (c *Client) Fetch(ctx context.Context, _ *time.Time) ([]sources.RawStation,
 			continue
 		}
 		s := station(e)
-		s.Raw = raw
+		stored, err := withoutMappers(raw)
+		if err != nil {
+			return nil, err
+		}
+		s.Raw = stored
 		out = append(out, s)
 	}
 	return out, nil
@@ -150,7 +156,33 @@ func station(e element) sources.RawStation {
 		Active:       true,
 		FeeText:      fee(t),
 		Connectors:   connectors(t),
+		Evidence:     evidence(e),
 	}
+}
+
+// evidence: the last edit is a weak sign the station was there and
+// working then; check_date is a mapper confirming it on that day.
+func evidence(e element) []sources.Evidence {
+	var out []sources.Evidence
+	if e.Timestamp != nil {
+		out = append(out, sources.Evidence{Kind: "listing", Status: "working", ObservedAt: *e.Timestamp})
+	}
+	if d, err := time.Parse(time.DateOnly, strings.TrimSpace(e.Tags["check_date"])); err == nil {
+		out = append(out, sources.Evidence{Kind: "verified", Status: "working", ObservedAt: d, Note: "Checked by a mapper"})
+	}
+	return out
+}
+
+// withoutMappers drops who edited the element; only the time is kept.
+func withoutMappers(raw json.RawMessage) (json.RawMessage, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, fmt.Errorf("osm: decode element: %w", err)
+	}
+	for _, k := range []string{"user", "uid", "changeset"} {
+		delete(fields, k)
+	}
+	return json.Marshal(fields)
 }
 
 func first(t map[string]string, keys ...string) string {

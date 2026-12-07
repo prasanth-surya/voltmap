@@ -151,7 +151,7 @@ func TestFetchQuery(t *testing.T) {
 	if _, err := newTestClient(t, f).Fetch(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`area["ISO3166-1"="IN"]`, `"amenity"="charging_station"`, "out center tags"} {
+	for _, want := range []string{`area["ISO3166-1"="IN"]`, `"amenity"="charging_station"`, "out center meta"} {
 		if !strings.Contains(f.query, want) {
 			t.Errorf("query %q lacks %s", f.query, want)
 		}
@@ -190,5 +190,48 @@ func TestParsePower(t *testing.T) {
 		if got != want {
 			t.Errorf("parsePower(%q) = %v, want %v", in, got, want)
 		}
+	}
+}
+
+func TestEvidence(t *testing.T) {
+	edited := time.Date(2025, 3, 4, 10, 0, 0, 0, time.UTC)
+	checked := time.Date(2026, 5, 2, 0, 0, 0, 0, time.UTC)
+
+	if got := evidence(element{Tags: map[string]string{}}); len(got) != 0 {
+		t.Errorf("no dates gave evidence %+v", got)
+	}
+
+	got := evidence(element{Timestamp: &edited, Tags: map[string]string{"check_date": "2026-05-02"}})
+	want := []sources.Evidence{
+		{Kind: "listing", Status: "working", ObservedAt: edited},
+		{Kind: "verified", Status: "working", ObservedAt: checked, Note: "Checked by a mapper"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("evidence %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i].Kind != want[i].Kind || got[i].Status != want[i].Status || !got[i].ObservedAt.Equal(want[i].ObservedAt) || got[i].Note != want[i].Note {
+			t.Errorf("evidence %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+
+	if got := evidence(element{Tags: map[string]string{"check_date": "last spring"}}); len(got) != 0 {
+		t.Errorf("an unreadable check_date gave evidence %+v", got)
+	}
+}
+
+func TestWithoutMappers(t *testing.T) {
+	raw := []byte(`{"type":"node","id":1,"timestamp":"2025-03-04T10:00:00Z","user":"someone","uid":42,"changeset":7,"tags":{"amenity":"charging_station"}}`)
+	got, err := withoutMappers(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"someone", `"uid"`, `"changeset"`} {
+		if strings.Contains(string(got), field) {
+			t.Errorf("%s kept in %s", field, got)
+		}
+	}
+	if !strings.Contains(string(got), "2025-03-04") {
+		t.Errorf("timestamp lost: %s", got)
 	}
 }

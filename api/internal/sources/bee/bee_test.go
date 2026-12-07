@@ -72,6 +72,9 @@ func TestFetchMapsStations(t *testing.T) {
 		if s.Access != sources.AccessPublic || !s.Active || s.SourceUpdated == nil || !s.SourceUpdated.Equal(snapshot) {
 			t.Errorf("%s: access %q active %v updated %v", c.id, s.Access, s.Active, s.SourceUpdated)
 		}
+		if len(s.Evidence) != 1 || s.Evidence[0].Kind != "listing" || s.Evidence[0].Status != "working" || !s.Evidence[0].ObservedAt.Equal(snapshot) {
+			t.Errorf("%s: evidence %+v, want one listing as of the snapshot", c.id, s.Evidence)
+		}
 		var gc []conn
 		for _, x := range s.Connectors {
 			kw := 0.0

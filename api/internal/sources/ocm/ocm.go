@@ -54,10 +54,11 @@ func (c *Client) Fetch(ctx context.Context, since *time.Time) ([]sources.RawStat
 	}
 
 	q := url.Values{
-		"countrycode": {"IN"},
-		"maxresults":  {strconv.Itoa(maxResults)},
-		"compact":     {"true"},
-		"verbose":     {"false"},
+		"countrycode":     {"IN"},
+		"maxresults":      {strconv.Itoa(maxResults)},
+		"compact":         {"true"},
+		"verbose":         {"false"},
+		"includecomments": {"true"}, // drivers' check-ins are evidence of status
 	}
 	if since != nil {
 		q.Set("modifiedsince", since.UTC().Format(time.RFC3339))
@@ -78,7 +79,11 @@ func (c *Client) Fetch(ctx context.Context, since *time.Time) ([]sources.RawStat
 			return nil, fmt.Errorf("ocm: decode station: %w", err)
 		}
 		s := m.station(p)
-		s.Raw = raw
+		stored, err := withoutComments(raw)
+		if err != nil {
+			return nil, err
+		}
+		s.Raw = stored
 		out = append(out, s)
 	}
 	return out, nil
@@ -150,6 +155,10 @@ type poi struct {
 		PowerKW          *float64
 		Quantity         *int
 	}
+	UserComments []struct {
+		CheckinStatusTypeID *int
+		DateCreated         *time.Time
+	}
 }
 
 type mapper struct {
@@ -203,6 +212,7 @@ func (m mapper) station(p poi) sources.RawStation {
 	if p.OperatorID != nil {
 		s.OperatorText = m.operators[*p.OperatorID]
 	}
+	s.Evidence = evidence(p)
 	for _, c := range p.Connections {
 		code := canon.FromOCM(c.ConnectionTypeID, c.PowerKW)
 		qty := 1
@@ -280,4 +290,69 @@ func joinNonEmpty(sep string, parts ...string) string {
 		}
 	}
 	return strings.Join(kept, sep)
+}
+
+// StatusType ids that say whether the equipment works. 0 (unknown), 150
+// (planned) and the removed types say nothing about that.
+var statusWorks = map[int]string{
+	10: "working", 20: "working", 50: "working", 75: "working", // available, in use, operational, partly operational
+	30: "broken", 100: "broken", // temporarily unavailable, not operational
+}
+
+// CheckinStatusType ids from /v3/referencedata/. Check-ins about access,
+// parking or bad listing details say nothing about the equipment.
+var checkins = map[int]struct{ status, note string }{
+	10:  {"working", "Charged successfully"},
+	15:  {"working", "Charged successfully"},
+	100: {"working", "Charging spot in use"},
+	140: {"working", "Equipment confirmed"},
+	210: {"working", "Positive check-in"},
+	20:  {"broken", "Failed to charge: equipment not working"},
+	22:  {"broken", "Failed to charge: not fully installed"},
+	25:  {"broken", "Failed to charge: equipment problem"},
+	50:  {"broken", "No charging equipment present"},
+	160: {"broken", "Decommissioned"},
+}
+
+// evidence turns the listing's status and drivers' check-ins into dated
+// evidence. A status with a verification date is a confirmation on that
+// date; without one it is only the listing.
+func evidence(p poi) []sources.Evidence {
+	var out []sources.Evidence
+	if p.StatusTypeID != nil {
+		if st, ok := statusWorks[*p.StatusTypeID]; ok {
+			if confirmed := latest(p.DateLastVerified, p.DateLastStatusUpdate); confirmed != nil {
+				out = append(out, sources.Evidence{Kind: "verified", Status: st, ObservedAt: *confirmed})
+			} else if p.DateCreated != nil {
+				out = append(out, sources.Evidence{Kind: "listing", Status: st, ObservedAt: *p.DateCreated})
+			}
+		}
+	}
+	for _, c := range p.UserComments {
+		if c.CheckinStatusTypeID == nil || c.DateCreated == nil {
+			continue
+		}
+		if ci, ok := checkins[*c.CheckinStatusTypeID]; ok {
+			out = append(out, sources.Evidence{Kind: "checkin", Status: ci.status, ObservedAt: *c.DateCreated, Note: ci.note})
+		}
+	}
+	return out
+}
+
+// withoutComments drops check-ins and photos from the stored record:
+// they carry other people's user names, and the evidence keeps what
+// matters.
+func withoutComments(raw json.RawMessage) (json.RawMessage, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, fmt.Errorf("ocm: decode station: %w", err)
+	}
+	if _, ok := fields["UserComments"]; !ok {
+		if _, ok := fields["MediaItems"]; !ok {
+			return raw, nil
+		}
+	}
+	delete(fields, "UserComments")
+	delete(fields, "MediaItems")
+	return json.Marshal(fields)
 }

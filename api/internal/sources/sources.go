@@ -40,8 +40,19 @@ type RawStation struct {
 	FeeText       string         `json:"fee_text,omitempty"`
 	Connectors    []RawConnector `json:"connectors"`
 	SourceUpdated *time.Time     `json:"source_updated,omitempty"`
+	Evidence      []Evidence     `json:"evidence,omitempty"`
 
 	Raw json.RawMessage `json:"-"` // the record exactly as the source sent it
+}
+
+// Evidence is something a source says about whether the station works,
+// with the date it was true. Kinds match the status engine's: listing,
+// verified, checkin.
+type Evidence struct {
+	Kind       string    `json:"kind"`
+	Status     string    `json:"status"` // working or broken
+	ObservedAt time.Time `json:"observed_at"`
+	Note       string    `json:"note,omitempty"`
 }
 
 // Source fetches every station a source has changed since the given time,

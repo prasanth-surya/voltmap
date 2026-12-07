@@ -311,5 +311,98 @@
   "DataQualityLevel": 1,
   "DateCreated": "2025-11-10T11:49:00Z",
   "SubmissionStatusTypeID": 200
+ },
+ {
+  "UserComments": [
+   {
+    "ID": 32179,
+    "ChargePointID": 497874,
+    "CommentTypeID": 10,
+    "UserName": "test-user",
+    "DateCreated": "2026-10-19T06:49:02.577Z",
+    "User": null,
+    "CheckinStatusTypeID": 10,
+    "IsActionedByEditor": false
+   }
+  ],
+  "IsRecentlyVerified": true,
+  "DateLastVerified": "2026-10-19T06:49:00Z",
+  "ID": 497874,
+  "UUID": "F5B9D9D8-8D58-4032-9478-5425D053E929",
+  "DataProviderID": 1,
+  "OperatorID": 1,
+  "UsageTypeID": 1,
+  "UsageCost": "24.78/kWh",
+  "AddressInfo": {
+   "ID": 498263,
+   "Title": "EL Shadaai EVCS (Charge Mod)",
+   "AddressLine1": "Kumbakonam  Bypass Road",
+   "AddressLine2": "Near NLC Arch Gate ",
+   "Town": "Neyveli ",
+   "StateOrProvince": "Tamilnadu ",
+   "Postcode": "607308",
+   "CountryID": 106,
+   "Latitude": 11.641666906920406,
+   "Longitude": 79.55021663984337,
+   "DistanceUnit": 0
+  },
+  "Connections": [
+   {
+    "ID": 847598,
+    "ConnectionTypeID": 33,
+    "StatusTypeID": 50,
+    "LevelID": 3,
+    "PowerKW": 120,
+    "CurrentTypeID": 30,
+    "Quantity": 2
+   }
+  ],
+  "NumberOfPoints": 1,
+  "StatusTypeID": 50,
+  "DateLastStatusUpdate": "2026-10-19T06:49:00Z",
+  "DataQualityLevel": 1,
+  "DateCreated": "2026-07-08T09:48:00Z",
+  "SubmissionStatusTypeID": 200
+ },
+ {
+  "IsRecentlyVerified": false,
+  "DateLastVerified": "2025-11-17T09:04:00Z",
+  "ID": 469383,
+  "UUID": "11957022-AA2D-4FA9-9585-C2F6041D0841",
+  "DataProviderID": 1,
+  "OperatorID": 1,
+  "UsageTypeID": 5,
+  "UsageCost": "14.0",
+  "AddressInfo": {
+   "ID": 469772,
+   "Title": "BPCL Royal Fuel Station",
+   "AddressLine1": "6GF2+P9M, Kaladhungi Rd, Shiv Puram Phase -I",
+   "AddressLine2": " Unchapul",
+   "Town": "Haldwani",
+   "StateOrProvince": "Uttarakhand",
+   "Postcode": "263139",
+   "CountryID": 106,
+   "Latitude": 29.22417745217187,
+   "Longitude": 79.50104336869471,
+   "RelatedURL": "https://www.bharatpetroleum.in/",
+   "DistanceUnit": 0
+  },
+  "Connections": [
+   {
+    "ID": 787920,
+    "ConnectionTypeID": 33,
+    "StatusTypeID": 30,
+    "LevelID": 3,
+    "PowerKW": 30,
+    "CurrentTypeID": 30,
+    "Quantity": 1
+   }
+  ],
+  "NumberOfPoints": 1,
+  "StatusTypeID": 30,
+  "DateLastStatusUpdate": "2025-11-17T09:04:00Z",
+  "DataQualityLevel": 1,
+  "DateCreated": "2025-11-14T09:00:00Z",
+  "SubmissionStatusTypeID": 200
  }
 ]

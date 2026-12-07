@@ -95,6 +95,9 @@ func (f *File) station(s station) sources.RawStation {
 		Access:        sources.AccessPublic, // BEE lists public charging stations
 		Active:        true,
 		SourceUpdated: &updated,
+		// Being on the official list is evidence the station worked when
+		// the list was made, and nothing more recent.
+		Evidence: []sources.Evidence{{Kind: "listing", Status: "working", ObservedAt: f.Snapshot}},
 	}
 	for _, c := range s.Chargers {
 		for _, g := range c.Guns {
