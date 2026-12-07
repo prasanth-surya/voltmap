@@ -9,12 +9,12 @@ Open lists of India's public chargers hold about 16,500 stations a car can use, 
 ## What it shows
 
 - **16,524 stations** from Open Charge Map, OpenStreetMap and the Bureau of Energy Efficiency's list, one record per site.
-- **Status on every pin.** Filled green: confirmed working in the last few months (71 stations). Grey ring: not confirmed. Red with a cross: reported not working. Larger pins charge at 50 kW or more.
+- **How fresh each status is.** Filled green: confirmed working in the last few months (71 stations). Green ring: confirmed in the past year. Grey ring: over a year ago. Faint ring: nobody has ever confirmed it, which is 14,472 of the 16,482. Red with a cross: reported not working. Larger pins charge at 50 kW or more.
 - **Why, for each station.** The panel lists the evidence with its source and date, and links to the station on Open Charge Map or OpenStreetMap, where anyone can fix the listing.
 - **Driver reports.** "Tried charging here?" sits under every status: one tap if it worked, two if it didn't, with what went wrong. One report shows in the panel; a second from another phone marks the station. A report can be undone for an hour.
 - **Filters and a nearby list** for plug type, power, operator and "working only", sorted by distance from you or the map centre.
 
-![All of India at country zoom: confirmed stations in green, unconfirmed in grey](docs/images/india.jpg)
+![All of India: stations confirmed recently or in the past year in green; listings nobody has confirmed fade into grey](docs/images/india.jpg)
 
 <img src="docs/images/phone.jpg" alt="Nearby stations listed on a phone" width="300">
 

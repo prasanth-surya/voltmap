@@ -72,7 +72,7 @@ B = Σ not-working evidence, the same way
 confidence = |W − B| / (W + B) × min(1, (W + B) / 0.5)
 ```
 
-A station is called working, or not working, when confidence reaches 0.4. Below that the map shows what the newest evidence said and when. Contradicting evidence cancels out.
+A station is called working, or not working, when confidence reaches 0.4. Below that, the map shows a failure if the newest evidence is one, and otherwise how long ago anyone saw the station work. Contradicting evidence cancels out.
 
 A listing weighs nothing: being on a list, or a mapper editing a node, is not a confirmation. It only supplies the date shown when nothing newer exists. One driver report is worth 0.36, under the bar, because reports are anonymous; two from different phones are worth 0.72 and stay above 0.4 for about twelve days. A report can also back up an older confirmation that has faded on its own.
 
@@ -82,9 +82,13 @@ Active stations on 7 December 2026:
 
 | Map | Meaning | Stations |
 |---|---|---|
-| Working | confirmed in the last few months | 71 |
-| Not confirmed | only listings, or confirmations older than that | 16,399 |
-| Last reported not working | the newest evidence says it failed, but it is old | 12 |
+| Working | confirmed recently enough to reach 0.4 | 71 |
+| Confirmed in the past year | someone saw it work in the last 12 months, but not recently enough | 776 |
+| Confirmed over a year ago | the last time anyone saw it work is older than that | 1,151 |
+| Never confirmed | only listings: on the BEE list, mapped, or listed with no check | 14,472 |
+| Last reported not working | the newest evidence says it failed | 12 |
+
+"Saw it work" means a driver's report, an Open Charge Map check-in or verification, or an OSM `check_date`. The status sweep records the latest one for each station.
 
 Most stations can't be called working from open data alone. Driver reports are how that changes; live operator feeds would be the other way.
 
