@@ -12,6 +12,7 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/prasanth-surya/voltmap/api/internal/reports"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
 	"github.com/prasanth-surya/voltmap/api/internal/testdb"
 )
@@ -20,6 +21,11 @@ import (
 const lakshadweep = "72.5,10.4,72.8,10.7"
 
 func newTestServer(t *testing.T) (http.Handler, map[string]string) {
+	t.Helper()
+	return newTestServerWith(t, reports.DefaultLimits)
+}
+
+func newTestServerWith(t *testing.T, limits reports.Limits) (http.Handler, map[string]string) {
 	t.Helper()
 	pool := testdb.Open(t)
 	ctx := context.Background()
@@ -51,7 +57,8 @@ func newTestServer(t *testing.T) (http.Handler, map[string]string) {
 		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM stations WHERE id = $1`, id) })
 		slugs[s.name] = slug
 	}
-	return NewRouter(zerolog.New(io.Discard), pool, store.New(pool)), slugs
+	rep := reports.New(pool, []byte("test secret, not for production use"), limits)
+	return NewRouter(zerolog.New(io.Discard), pool, store.New(pool), rep, false), slugs
 }
 
 func get(t *testing.T, h http.Handler, url string, wantStatus int, body any) {

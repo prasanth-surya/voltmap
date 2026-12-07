@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/rs/zerolog"
 
+	"github.com/prasanth-surya/voltmap/api/internal/reports"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
 )
 
@@ -21,7 +22,9 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-func NewRouter(log zerolog.Logger, db Pinger, st *store.Store) http.Handler {
+// NewRouter builds the API. trustProxy reads client addresses from
+// X-Forwarded-For; see clientIP.
+func NewRouter(log zerolog.Logger, db Pinger, st *store.Store, rep *reports.Service, trustProxy bool) http.Handler {
 	r := chi.NewRouter()
 	r.Use(requestID)
 	r.Use(requestLogger(log))
@@ -42,11 +45,14 @@ func NewRouter(log zerolog.Logger, db Pinger, st *store.Store) http.Handler {
 	})
 
 	h := stationHandlers{log: log, store: st}
+	rh := reportHandlers{stationHandlers: h, reports: rep, trustProxy: trustProxy}
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/stations", h.list)
 		r.Get("/stations/near", h.near)
 		r.Get("/stations/points", h.points)
 		r.Get("/stations/{id}", h.get)
+		r.Post("/stations/{id}/reports", rh.create)
+		r.Delete("/stations/{id}/reports/latest", rh.withdraw)
 		r.Get("/connector-types", h.connectorTypes)
 		r.Get("/operators", h.operators)
 		r.Get("/sources", h.sources)

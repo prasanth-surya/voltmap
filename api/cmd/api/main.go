@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
@@ -18,6 +19,8 @@ import (
 	"github.com/prasanth-surya/voltmap/api/internal/config"
 	"github.com/prasanth-surya/voltmap/api/internal/httpapi"
 	"github.com/prasanth-surya/voltmap/api/internal/logging"
+	"github.com/prasanth-surya/voltmap/api/internal/reports"
+	"github.com/prasanth-surya/voltmap/api/internal/status"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
 	"github.com/prasanth-surya/voltmap/api/migrations"
 )
@@ -54,11 +57,20 @@ func run() error {
 		}
 	}
 
+	secret := cfg.ReportSecret
+	if len(secret) == 0 {
+		secret = make([]byte, 32)
+		_, _ = rand.Read(secret)
+		log.Warn().Msg("REPORT_SECRET is not set; a device's reports are linked only until the API restarts")
+	}
+	rep := reports.New(pool, secret, reports.DefaultLimits)
+
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewRouter(log, pool, store.New(pool)),
+		Handler:           httpapi.NewRouter(log, pool, store.New(pool), rep, cfg.TrustProxy),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	go maintain(ctx, log, pool, rep)
 
 	serveErr := make(chan error, 1)
 	go func() {
@@ -78,6 +90,36 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// maintain recomputes every station's status each hour, because evidence
+// fades even when nothing new arrives, and forgets old report networks.
+// The first run is a minute after start, so a deploy does not reset the
+// clock for long.
+func maintain(ctx context.Context, log zerolog.Logger, pool *pgxpool.Pool, rep *reports.Service) {
+	wait := time.Minute
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = time.Hour
+
+		now := time.Now()
+		res, err := status.Sweep(ctx, pool, now)
+		if err != nil {
+			log.Error().Err(err).Msg("status sweep failed")
+		} else {
+			log.Info().Int("stations", res.Stations).Int("changed", res.Changed).
+				Dur("took", time.Since(now)).Msg("status sweep")
+		}
+		if n, err := rep.Purge(ctx, now); err != nil {
+			log.Error().Err(err).Msg("report purge failed")
+		} else if n > 0 {
+			log.Info().Int64("reports", n).Msg("forgot report networks")
+		}
+	}
 }
 
 func applyMigrations(ctx context.Context, log zerolog.Logger, pool *pgxpool.Pool) error {

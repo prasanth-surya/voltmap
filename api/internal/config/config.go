@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -21,6 +22,13 @@ type Config struct {
 	// so the default is another public instance.
 	OverpassURL       string
 	OverpassUserAgent string // Overpass servers refuse Go's default
+
+	// Keys the hashes of drivers' device ids and addresses. Production
+	// needs one; without it the API makes a new one at each start.
+	ReportSecret []byte
+	// Read the client address from X-Forwarded-For. Only behind a proxy
+	// that sets it, as Caddy does in production.
+	TrustProxy bool
 }
 
 // Load reads the environment and reports every problem at once, so a bad
@@ -35,9 +43,20 @@ func Load() (Config, error) {
 
 		OverpassURL:       getenv("OVERPASS_URL", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"),
 		OverpassUserAgent: getenv("OVERPASS_USER_AGENT", "charger-import/1.0"),
+		ReportSecret:      []byte(os.Getenv("REPORT_SECRET")),
 	}
 
 	var problems []string
+	if s := os.Getenv("TRUST_PROXY"); s != "" {
+		b, err := strconv.ParseBool(s)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("TRUST_PROXY must be true or false, got %q", s))
+		}
+		c.TrustProxy = b
+	}
+	if n := len(c.ReportSecret); (n > 0 || c.Env == "production") && n < 32 {
+		problems = append(problems, "REPORT_SECRET must be at least 32 characters")
+	}
 	if c.DatabaseURL == "" {
 		problems = append(problems, "DATABASE_URL is required")
 	}

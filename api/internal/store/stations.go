@@ -273,6 +273,20 @@ func (s *Store) StationsNear(ctx context.Context, f NearFilter) ([]StationSummar
 
 var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
+// StationID returns the id of a station given its id or slug.
+func (s *Store) StationID(ctx context.Context, idOrSlug string) (string, error) {
+	where := `slug = $1`
+	if uuidRe.MatchString(idOrSlug) {
+		where = `id = $1::uuid`
+	}
+	var id string
+	err := s.db.QueryRow(ctx, `SELECT id::text FROM stations WHERE merged_into IS NULL AND `+where, idOrSlug).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+
 // Station returns one station by id or slug.
 func (s *Store) Station(ctx context.Context, idOrSlug string) (Station, error) {
 	where := `s.slug = $1`

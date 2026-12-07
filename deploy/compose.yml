@@ -30,6 +30,10 @@ services:
       HTTP_ADDR: ":8080"
       LOG_LEVEL: info
       DATABASE_URL: postgres://voltmap:${DB_PASSWORD}@db:5432/voltmap?sslmode=disable
+      REPORT_SECRET: ${REPORT_SECRET:?set REPORT_SECRET in .env}
+      # Caddy replaces any X-Forwarded-For a client sends, and the API has no
+      # port of its own, so the header can be trusted.
+      TRUST_PROXY: "true"
     depends_on:
       db:
         condition: service_healthy
