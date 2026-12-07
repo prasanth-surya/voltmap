@@ -39,9 +39,9 @@ func insertStations(t *testing.T, pool *pgxpool.Pool, fs ...fixture) map[string]
 		_, _ = rand.Read(b[:])
 		var id string
 		err := pool.QueryRow(ctx, `
-			INSERT INTO stations (slug, name, name_norm, operator_id, operator_text, city, lat, lon, access, is_active, quality)
+			INSERT INTO stations (slug, name, name_norm, operator_id, operator_text, city, lat, lon, access, is_active, quality, last_source_update)
 			VALUES ($1, $2, lower($2), (SELECT id FROM operators WHERE slug = $3), nullif($4, ''),
-			        'Port Blair', $5, $6, 'public', $7, 0.7)
+			        'Port Blair', $5, $6, 'public', $7, 0.7, '2026-12-01T09:30:00Z')
 			RETURNING id::text`,
 			"port-blair-test-"+hex.EncodeToString(b[:]), f.name, f.operator, f.text, f.lat, f.lon, f.active,
 		).Scan(&id)
@@ -210,6 +210,9 @@ func TestStationDetail(t *testing.T) {
 	}
 	if byID.Name != "Aberdeen Bazaar" || len(byID.Connectors) != 2 || byID.Connectors[0].Type != "ccs2" {
 		t.Errorf("station = %+v", byID)
+	}
+	if byID.SourceUpdatedAt == nil || byID.SourceUpdatedAt.UTC().Format("2006-01-02") != "2026-12-01" {
+		t.Errorf("SourceUpdatedAt = %v, want 2026-12-01", byID.SourceUpdatedAt)
 	}
 	bySlug, err := st.Station(ctx, byID.Slug)
 	if err != nil || bySlug.ID != byID.ID {

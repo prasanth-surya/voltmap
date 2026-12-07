@@ -88,6 +88,8 @@ type Station struct {
 	Sources    []string     `json:"sources"`
 	Quality    float64      `json:"quality"`
 	UpdatedAt  time.Time    `json:"updated_at"`
+	// When a source last changed what it says about the station.
+	SourceUpdatedAt *time.Time `json:"source_updated_at"`
 }
 
 // summaryColumns and summaryJoins are shared by the list and near queries.
@@ -189,13 +191,14 @@ func (s *Store) Station(ctx context.Context, idOrSlug string) (Station, error) {
 		SELECT s.id::text, s.slug, s.name, coalesce(o.slug, ''), coalesce(o.name, s.operator_text, ''),
 		       coalesce(s.address, ''), coalesce(s.city, ''), coalesce(s.state, ''), coalesce(s.pincode, ''),
 		       s.lat, s.lon, s.access, coalesce(s.fee_text, ''), s.is_active, s.quality, s.updated_at,
+		       s.last_source_update,
 		       array(SELECT DISTINCT r.source FROM source_records r WHERE r.station_id = s.id ORDER BY 1)
 		FROM stations s LEFT JOIN operators o ON o.id = s.operator_id
 		WHERE s.merged_into IS NULL AND `+where, idOrSlug,
 	).Scan(&st.ID, &st.Slug, &st.Name, &opSlug, &opName,
 		&st.Address, &st.City, &st.State, &st.Pincode,
 		&st.Lat, &st.Lon, &st.Access, &st.FeeText, &st.Active, &st.Quality, &st.UpdatedAt,
-		&st.Sources)
+		&st.SourceUpdatedAt, &st.Sources)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Station{}, ErrNotFound
 	}
