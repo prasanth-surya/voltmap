@@ -14,6 +14,8 @@ type Config struct {
 	HTTPAddr    string
 	DatabaseURL string
 	LogLevel    string
+
+	OCMAPIKey string // Open Charge Map; only the importer needs it
 }
 
 // Load reads the environment and reports every problem at once, so a bad
@@ -24,6 +26,7 @@ func Load() (Config, error) {
 		HTTPAddr:    getenv("HTTP_ADDR", ":8080"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		LogLevel:    getenv("LOG_LEVEL", "info"),
+		OCMAPIKey:   os.Getenv("OCM_API_KEY"),
 	}
 
 	var problems []string

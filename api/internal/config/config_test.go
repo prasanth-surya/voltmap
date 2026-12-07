@@ -35,3 +35,16 @@ func TestLoadReportsEveryProblem(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadSourceKeys(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/voltmap")
+	t.Setenv("OCM_API_KEY", "abc")
+
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.OCMAPIKey != "abc" {
+		t.Errorf("OCMAPIKey = %q", c.OCMAPIKey)
+	}
+}
