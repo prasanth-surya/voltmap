@@ -159,3 +159,21 @@ func TestMergeUsesResolvedOperator(t *testing.T) {
 		t.Errorf("operator = %q / %q from %s, want the one that resolves", m.OperatorSlug, m.OperatorText, m.FieldSources["operator"])
 	}
 }
+
+func TestMergeInfersOperatorFromName(t *testing.T) {
+	aliases := map[string]string{"tata power": "tata_power", "shell": "shell_recharge", "jio bp": "jio_bp_pulse"}
+	cases := []struct{ name, operator, want string }{
+		{"Tata Power Charging Station", "", "tata_power"},
+		{"Jio-bp pulse, Whitefield", "", "jio_bp_pulse"},
+		{"Shellwood Residency", "", ""}, // whole words only
+		{"Hotel Tata Power Colony", "", ""},
+		{"Tata Power Charging Station", "Shell", "shell_recharge"}, // the operator field wins
+	}
+	for _, c := range cases {
+		s := ocmRecord()
+		s.Name, s.OperatorText = c.name, c.operator
+		if got := Merge([]sources.RawStation{s}, aliases).OperatorSlug; got != c.want {
+			t.Errorf("name %q, operator %q: slug = %q, want %q", c.name, c.operator, got, c.want)
+		}
+	}
+}

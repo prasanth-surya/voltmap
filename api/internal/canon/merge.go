@@ -131,9 +131,34 @@ func (m *Merged) mergeOperator(recs []sources.RawStation, aliases map[string]str
 		if r.OperatorText != "" {
 			m.OperatorText = r.OperatorText
 			m.FieldSources["operator"] = r.Source
+			break
+		}
+	}
+	if m.OperatorText != "" {
+		return
+	}
+	// Many listings leave the operator out but start the name with it:
+	// "Tata Power Charging Station".
+	for _, r := range recs {
+		if slug := operatorFromName(r.Name, aliases); slug != "" {
+			m.OperatorSlug = slug
+			m.FieldSources["operator"] = r.Source
 			return
 		}
 	}
+}
+
+// operatorFromName returns the operator whose alias is the longest run of
+// whole words at the start of name.
+func operatorFromName(name string, aliases map[string]string) string {
+	words := OperatorNorm(name)
+	best := ""
+	for alias := range aliases {
+		if len(alias) > len(best) && (words == alias || strings.HasPrefix(words, alias+" ")) {
+			best = alias
+		}
+	}
+	return aliases[best]
 }
 
 // Connectors are unioned by type and power. When sources disagree on how
