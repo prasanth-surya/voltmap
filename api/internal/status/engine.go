@@ -38,7 +38,7 @@ var kinds = map[string]struct {
 	KindReport:   {1.0, 6 * time.Hour},
 	KindCheckin:  {0.6, 60 * day},
 	KindVerified: {0.5, 120 * day},
-	KindListing:  {0.3, 240 * day},
+	KindListing:  {0.15, 240 * day}, // at most 0.3 confidence alone: never a confirmation
 }
 
 const (

@@ -57,20 +57,20 @@ No open source in India says, live, whether a charger works. What the sources do
 |---|---|---|---|
 | Driver check-in | Open Charge Map check-ins ("charged successfully", "failed to charge") | 0.6 | about 2 months |
 | Confirmed | Open Charge Map's last verification of the status; OSM `check_date` | 0.5 | about 4 months |
-| Listing | The BEE list's date; an OSM element's last edit | 0.3 | about 8 months |
+| Listing | The BEE list's date; an OSM element's last edit | 0.15 | about 8 months |
 
-Weights decay exponentially. Confidence is the margin between working and not-working evidence over all of it, scaled down when little weight is left, so contradicting evidence reads as unknown. A station needs 0.4 to be called working or not working; below that the map shows what the newest evidence said and when.
+Weights decay exponentially. Confidence is the margin between working and not-working evidence over all of it, scaled down when little weight is left, so contradicting evidence reads as unknown. A station needs 0.4 to be called working or not working; below that the map shows what the newest evidence said and when. A listing alone tops out at 0.3: being on a list, or a mapper editing a node, never counts as a confirmation.
 
 Active stations on 7 December 2026:
 
 | | |
 |---|---|
-| Working (confirmed in the last few months) | 59 |
-| Listed as working (newest evidence older than that) | 15,978 |
+| Working (confirmed in the last few months) | 82 |
+| Listed as working (only listings, or confirmations older than that) | 16,401 |
 | Last reported not working | 12 |
-| No information | 446 |
+| No information | 0 |
 
-The "no information" stations are OSM listings; their last-edit dates fill in once the next OSM import succeeds. Driver reports, and Delhi's live feed, are the next sources of status.
+Driver reports, and Delhi's live feed, are the next sources of status.
 
 ## Known gaps
 
@@ -78,5 +78,5 @@ The "no information" stations are OSM listings; their last-edit dates fill in on
 - Positions are only checked against India's bounding box, so a few pins with wrong coordinates land in Tibet or the Bay of Bengal. A check against India's land boundary would catch them.
 - The map loads every station at once: about 4.5 MB of JSON, 1 MB compressed. A smaller points-only response would cut that.
 - Open Charge Map's incremental API does not report deleted listings, so a removed station stays until a full import.
-- The main Overpass server asks automated jobs to use another instance. The importer defaults to the public instance at `maps.mail.ru`; set `OVERPASS_URL` to change it.
+- The main Overpass server asks automated jobs to use another instance. The importer defaults to the public instance at `maps.mail.ru`; set `OVERPASS_URL` to change it. That instance is often busy: the India query sometimes times out (HTTP 504) for several minutes, and the importer's retries may not outlast it; such a run fails and has to be run again.
 - No source here reports whether a charger works right now. That comes from driver reports.
