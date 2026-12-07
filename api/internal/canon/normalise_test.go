@@ -39,18 +39,28 @@ func TestOperatorNorm(t *testing.T) {
 
 func TestInIndia(t *testing.T) {
 	cases := []struct {
+		place    string
 		lat, lon float64
 		want     bool
 	}{
-		{20.12765, 73.812294, true}, // Nashik
-		{8.115, 77.55, true},        // Kanyakumari
-		{0, 0, false},
-		{73.81, 20.12, false}, // lat and lon swapped
-		{51.5, -0.12, false},  // London
+		{"Nashik", 20.12765, 73.812294, true},
+		{"Kanyakumari", 8.115, 77.55, true},
+		{"Leh", 34.1526, 77.5771, true},
+		{"Kolkata", 22.5726, 88.3639, true},
+		{"Port Blair, Andamans", 11.6234, 92.7265, true},
+		{"Kavaratti, Lakshadweep", 10.5626, 72.6369, true},
+		{"Null Island", 0, 0, false},
+		{"lat and lon swapped", 73.81, 20.12, false},
+		{"London", 51.5, -0.12, false},
+		{"Tibet, inside India's bounding box", 30.0, 90.0, false},
+		{"Bay of Bengal", 12.0, 90.0, false},
+		{"Arabian Sea off Kerala", 10.417, 75.497, false},
+		{"Lahore", 31.5497, 74.3436, false},
+		{"Kathmandu", 27.7172, 85.324, false},
 	}
 	for _, c := range cases {
 		if got := InIndia(c.lat, c.lon); got != c.want {
-			t.Errorf("InIndia(%v, %v) = %v, want %v", c.lat, c.lon, got, c.want)
+			t.Errorf("InIndia(%s: %v, %v) = %v, want %v", c.place, c.lat, c.lon, got, c.want)
 		}
 	}
 }

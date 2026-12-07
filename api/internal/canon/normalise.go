@@ -45,9 +45,15 @@ func clean(s string) string {
 	}, s)
 }
 
-// InIndia reports whether a point falls in India's bounding box.
+// InIndia reports whether a point is on Indian land or within 3 km of it.
+// The bounding box is checked first, as it rules out most bad points
+// cheaply.
 func InIndia(lat, lon float64) bool {
-	return lat >= 6 && lat <= 37 && lon >= 68 && lon <= 98
+	if lat < 6 || lat > 37 || lon < 68 || lon > 98 {
+		return false
+	}
+	indiaOnce.Do(loadIndia)
+	return india.contains(lat, lon)
 }
 
 // RoundCoord rounds a coordinate to 6 decimals, about 10 cm.

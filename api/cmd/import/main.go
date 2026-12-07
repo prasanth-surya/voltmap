@@ -114,8 +114,8 @@ func importSource(ctx context.Context, pool *pgxpool.Pool, src sources.Source, f
 	if since != nil {
 		scope = "since " + since.Format(time.RFC3339)
 	}
-	fmt.Printf("%s (%s): %d seen, %d new, %d changed, %d skipped in %s\n",
-		src.Name(), scope, res.Seen, res.New, res.Changed, res.Skipped,
+	fmt.Printf("%s (%s): %d seen, %d new, %d changed, %d skipped, %d removed in %s\n",
+		src.Name(), scope, res.Seen, res.New, res.Changed, res.Skipped, res.Removed,
 		time.Since(start).Round(time.Millisecond))
 	return nil
 }

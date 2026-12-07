@@ -200,3 +200,40 @@ func TestSince(t *testing.T) {
 		t.Errorf("Since = %v, want about %v before the run started", since, overlap)
 	}
 }
+
+func TestRunRemovesRecordsThatNoLongerPass(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+	src := newSource(t, pool, station("1", "Meerut BPCL", 28.98, 77.70))
+	if _, err := Run(ctx, pool, src, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	// A station built from that record, as the canonicaliser would make.
+	var stationID string
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO stations (slug, name, name_norm, lat, lon) VALUES ($1, 'Meerut BPCL', 'meerut bpcl', 28.98, 77.70)
+		RETURNING id::text`, "importer-test-"+src.name).Scan(&stationID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM stations WHERE id = $1`, stationID) })
+	if _, err := pool.Exec(ctx, `UPDATE source_records SET station_id = $2 WHERE source = $1`, src.name, stationID); err != nil {
+		t.Fatal(err)
+	}
+
+	// The source now puts it in Tibet: the stored record and its station go.
+	src.stations[0].Lat, src.stations[0].Lon = 30.0, 90.0
+	got, err := Run(ctx, pool, src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Skipped != 1 || got.Removed != 1 {
+		t.Errorf("result = %+v, want 1 skipped and 1 removed", got)
+	}
+	var records, stations int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM source_records WHERE source = $1`, src.name).Scan(&records)
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM stations WHERE id = $1`, stationID).Scan(&stations)
+	if records != 0 || stations != 0 {
+		t.Errorf("%d records and %d stations left, want none", records, stations)
+	}
+}

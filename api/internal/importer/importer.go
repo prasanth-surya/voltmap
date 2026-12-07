@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/prasanth-surya/voltmap/api/internal/canon"
@@ -30,6 +31,7 @@ type Result struct {
 	New     int
 	Changed int
 	Skipped int // rejected by normalisation, such as a pin outside India
+	Removed int // stored records deleted because they are now rejected
 }
 
 // Run fetches from src and stores the result. since is passed to the
@@ -84,10 +86,12 @@ func run(ctx context.Context, db *pgxpool.Pool, src sources.Source, since *time.
 	res := Result{Seen: len(stations)}
 
 	kept := make([]sources.RawStation, 0, len(stations))
+	var rejected []string
 	for _, s := range stations {
 		n, ok := canon.Normalise(s)
 		if !ok {
 			res.Skipped++
+			rejected = append(rejected, s.ExternalID)
 			continue
 		}
 		n.Raw = s.Raw
@@ -101,9 +105,55 @@ func run(ctx context.Context, db *pgxpool.Pool, src sources.Source, since *time.
 				return err
 			}
 		}
+		if len(rejected) > 0 {
+			n, err := remove(ctx, tx, src.Name(), rejected)
+			res.Removed = n
+			return err
+		}
 		return nil
 	})
 	return res, err
+}
+
+// remove deletes stored records the source still sends but that now fail
+// normalisation, for example after a stricter position check, along with
+// their open review items and any station left with no records.
+func remove(ctx context.Context, tx pgx.Tx, source string, externalIDs []string) (int, error) {
+	rows, err := tx.Query(ctx, `
+		DELETE FROM source_records WHERE source = $1 AND external_id = ANY($2)
+		RETURNING id::text, station_id`, source, externalIDs)
+	if err != nil {
+		return 0, err
+	}
+	var ids []string
+	var stations []pgtype.UUID
+	for rows.Next() {
+		var id string
+		var station pgtype.UUID
+		if err := rows.Scan(&id, &station); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+		if station.Valid {
+			stations = append(stations, station)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(ids) == 0 {
+		return len(ids), err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM review_queue WHERE subject_id = ANY($1)`, ids); err != nil {
+		return 0, err
+	}
+	// A separate statement: within one statement the deleted records would
+	// still be visible to this check.
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM stations s WHERE s.id = ANY($1)
+		  AND NOT EXISTS (SELECT 1 FROM source_records r WHERE r.station_id = s.id)`, stations); err != nil {
+		return 0, err
+	}
+	return len(ids), nil
 }
 
 // The WHERE clause skips unchanged rows, and RETURNING then gives no row.
