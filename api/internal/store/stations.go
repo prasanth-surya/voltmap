@@ -65,6 +65,7 @@ type StationSummary struct {
 	Types     []string     `json:"types"`
 	Status    string       `json:"status"`     // likely_working, likely_broken or unknown
 	LastKnown *string      `json:"last_known"` // the newest evidence's status
+	State     string       `json:"state"`      // what the map shows; see stateSQL
 	DistanceM *float64     `json:"distance_m,omitempty"`
 }
 
@@ -124,6 +125,9 @@ type StationStatus struct {
 	LastKnown    *string    `json:"last_known"`
 	LastSignalAt *time.Time `json:"last_signal_at"`
 	LastSource   *string    `json:"last_source"`
+	// When someone last saw it work; see status.Summary.
+	LastConfirmedAt *time.Time `json:"last_confirmed_at"`
+	State           string     `json:"state"` // what the map shows; see stateSQL
 }
 
 // Evidence is one signal behind a station's status.
@@ -142,7 +146,7 @@ const summaryColumns = `
 	(SELECT max(c.power_kw)::float8 FROM connectors c WHERE c.station_id = s.id),
 	array(SELECT c.type_code FROM connectors c JOIN connector_types t ON t.code = c.type_code
 	      WHERE c.station_id = s.id GROUP BY c.type_code, t.sort_order ORDER BY t.sort_order),
-	coalesce(ss.summary, 'unknown'), ss.last_known`
+	coalesce(ss.summary, 'unknown'), ss.last_known, ` + stateSQL
 
 const summaryJoins = `
 	FROM stations s
@@ -177,15 +181,32 @@ func filterArgs(f StationFilter) pgx.NamedArgs {
 	}
 }
 
+// stateSQL is what the map shows for a station. The engine's summary comes
+// first, then the newest evidence if it says broken, then how long ago
+// anyone saw the station work.
+const stateSQL = `CASE
+	WHEN ss.summary = 'likely_working' THEN 'working'
+	WHEN ss.summary = 'likely_broken' THEN 'broken'
+	WHEN ss.last_known = 'broken' THEN 'last_broken'
+	WHEN ss.last_confirmed_at > now() - interval '1 year' THEN 'lapsed'
+	WHEN ss.last_confirmed_at IS NOT NULL THEN 'stale'
+	ELSE 'never' END`
+
 // Point is the least a map pin needs. It encodes as a JSON array,
-// [slug, lon, lat, state, fast], to keep the whole-country load small.
-// State is w (working), b (not working), l (last reported not working) or
-// u (not confirmed).
+// [slug, lon, lat, state, fast], with the state as one letter, to keep the
+// whole-country load small.
 type Point struct {
 	Slug     string
 	Lon, Lat float64
-	State    string
-	Fast     bool // a connector of 50 kW or more
+	State    string // as stateSQL
+	Fast     bool   // a connector of 50 kW or more
+}
+
+var pointCodes = map[string]string{
+	"working": "w", "broken": "b", "last_broken": "l",
+	"lapsed": "c", // confirmed in the past year
+	"stale":  "o", // confirmed over a year ago
+	"never":  "n",
 }
 
 func (p Point) MarshalJSON() ([]byte, error) {
@@ -193,17 +214,13 @@ func (p Point) MarshalJSON() ([]byte, error) {
 	if p.Fast {
 		fast = 1
 	}
-	return json.Marshal([]any{p.Slug, p.Lon, p.Lat, p.State, fast})
+	return json.Marshal([]any{p.Slug, p.Lon, p.Lat, pointCodes[p.State], fast})
 }
 
 // StationPoints returns map pins for every station the filter matches.
 func (s *Store) StationPoints(ctx context.Context, f StationFilter) ([]Point, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT s.slug, s.lon, s.lat,
-		       CASE WHEN ss.summary = 'likely_working' THEN 'w'
-		            WHEN ss.summary = 'likely_broken' THEN 'b'
-		            WHEN ss.last_known = 'broken' THEN 'l'
-		            ELSE 'u' END,
+		SELECT s.slug, s.lon, s.lat, `+stateSQL+`,
 		       coalesce((SELECT max(c.power_kw) >= 50 FROM connectors c WHERE c.station_id = s.id), false)`+
 		summaryJoins+`
 		WHERE`+filterClause, filterArgs(f))
@@ -301,7 +318,8 @@ func (s *Store) Station(ctx context.Context, idOrSlug string) (Station, error) {
 		       s.lat, s.lon, s.access, coalesce(s.fee_text, ''), s.is_active, s.quality, s.updated_at,
 		       s.last_source_update,
 		       array(SELECT DISTINCT r.source FROM source_records r WHERE r.station_id = s.id ORDER BY 1),
-		       coalesce(ss.summary, 'unknown'), coalesce(ss.confidence, 0), ss.last_known, ss.last_signal_at, ss.last_source
+		       coalesce(ss.summary, 'unknown'), coalesce(ss.confidence, 0), ss.last_known, ss.last_signal_at, ss.last_source,
+		       ss.last_confirmed_at, `+stateSQL+`
 		FROM stations s
 		LEFT JOIN operators o ON o.id = s.operator_id
 		LEFT JOIN station_status ss ON ss.station_id = s.id
@@ -310,7 +328,8 @@ func (s *Store) Station(ctx context.Context, idOrSlug string) (Station, error) {
 		&st.Address, &st.City, &st.State, &st.Pincode,
 		&st.Lat, &st.Lon, &st.Access, &st.FeeText, &st.Active, &st.Quality, &st.UpdatedAt,
 		&st.SourceUpdatedAt, &st.Sources,
-		&st.Status.Summary, &st.Status.Confidence, &st.Status.LastKnown, &st.Status.LastSignalAt, &st.Status.LastSource)
+		&st.Status.Summary, &st.Status.Confidence, &st.Status.LastKnown, &st.Status.LastSignalAt, &st.Status.LastSource,
+		&st.Status.LastConfirmedAt, &st.Status.State)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Station{}, ErrNotFound
 	}
@@ -372,7 +391,7 @@ func summaryDest(st *StationSummary) []any {
 	st.Operator = &OperatorRef{}
 	return []any{&st.ID, &st.Slug, &st.Name, &st.Operator.Slug, &st.Operator.Name,
 		&st.City, &st.Lat, &st.Lon, &st.Access, &st.Active, &st.MaxKW, &st.Types,
-		&st.Status, &st.LastKnown}
+		&st.Status, &st.LastKnown, &st.State}
 }
 
 func scanSummary(row pgx.CollectableRow) (StationSummary, error) {

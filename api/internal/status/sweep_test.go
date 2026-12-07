@@ -92,3 +92,24 @@ func TestSweep(t *testing.T) {
 		t.Errorf("after two failed charges = %+v, want likely_broken with a new version", r)
 	}
 }
+
+func TestSweepRecordsLastConfirmation(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	confirmed := now.Add(-200 * 24 * time.Hour)
+	station := newStation(t, pool)
+	addSignal(t, pool, station, status.KindVerified, status.Working, confirmed)
+	addSignal(t, pool, station, status.KindListing, status.Working, now.Add(-24*time.Hour))
+
+	if _, err := status.Sweep(ctx, pool, now, station); err != nil {
+		t.Fatal(err)
+	}
+	var got *time.Time
+	if err := pool.QueryRow(ctx, `SELECT last_confirmed_at FROM station_status WHERE station_id = $1`, station).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || !got.Equal(confirmed) {
+		t.Errorf("last confirmed %v, want %v", got, confirmed)
+	}
+}

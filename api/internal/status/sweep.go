@@ -64,7 +64,7 @@ func Sweep(ctx context.Context, db *pgxpool.Pool, now time.Time, only ...string)
 				sum := Evaluate(signals[id], now)
 				res.Counts[sum.Summary]++
 				b.Queue(upsertSQL, id, sum.Summary, math.Round(sum.Confidence*100)/100,
-					nullable(sum.LastKnown), sum.LastSignalAt, nullable(sum.LastSource), sum.SignalCount)
+					nullable(sum.LastKnown), sum.LastSignalAt, nullable(sum.LastSource), sum.SignalCount, sum.LastConfirmedAt)
 			}
 			br := tx.SendBatch(ctx, b)
 			for range ids {
@@ -85,12 +85,13 @@ func Sweep(ctx context.Context, db *pgxpool.Pool, now time.Time, only ...string)
 }
 
 // A row is written only when something a reader would notice changed: the
-// summary, the newest evidence, or confidence by a tenth. Each write takes
+// summary, the newest evidence, the last confirmation, or confidence by a
+// tenth. Each write takes
 // a new version. The station may have been merged away meanwhile, hence
 // the EXISTS.
 const upsertSQL = `
-INSERT INTO station_status (station_id, summary, confidence, last_known, last_signal_at, last_source, signal_count)
-SELECT $1, $2, $3, $4, $5, $6, $7
+INSERT INTO station_status (station_id, summary, confidence, last_known, last_signal_at, last_source, signal_count, last_confirmed_at)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8
 WHERE EXISTS (SELECT 1 FROM stations WHERE id = $1)
 ON CONFLICT (station_id) DO UPDATE SET
   summary = EXCLUDED.summary,
@@ -99,13 +100,15 @@ ON CONFLICT (station_id) DO UPDATE SET
   last_signal_at = EXCLUDED.last_signal_at,
   last_source = EXCLUDED.last_source,
   signal_count = EXCLUDED.signal_count,
+  last_confirmed_at = EXCLUDED.last_confirmed_at,
   computed_at = now(),
   version = nextval('status_version_seq')
 WHERE station_status.summary IS DISTINCT FROM EXCLUDED.summary
    OR round(station_status.confidence::numeric, 1) IS DISTINCT FROM round(EXCLUDED.confidence::numeric, 1)
    OR station_status.last_known IS DISTINCT FROM EXCLUDED.last_known
    OR station_status.last_signal_at IS DISTINCT FROM EXCLUDED.last_signal_at
-   OR station_status.signal_count IS DISTINCT FROM EXCLUDED.signal_count`
+   OR station_status.signal_count IS DISTINCT FROM EXCLUDED.signal_count
+   OR station_status.last_confirmed_at IS DISTINCT FROM EXCLUDED.last_confirmed_at`
 
 func nullable(s string) *string {
 	if s == "" {

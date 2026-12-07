@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -282,6 +283,11 @@ func TestStationStatusAndEvidence(t *testing.T) {
 	if j := by["Junglighat"]; j.Status != "unknown" || j.LastKnown != nil {
 		t.Errorf("a station never swept should read unknown, got %q %v", j.Status, j.LastKnown)
 	}
+	for name, want := range map[string]string{"Aberdeen Bazaar": "working", "Haddo Jetty": "never", "Junglighat": "never"} {
+		if by[name].State != want {
+			t.Errorf("%s: state %q, want %q", name, by[name].State, want)
+		}
+	}
 
 	working, _, err := st.Stations(ctx, store.StationFilter{BBox: andamans, Status: "likely_working"})
 	if err != nil || len(working) != 1 || working[0].Name != "Aberdeen Bazaar" {
@@ -292,7 +298,7 @@ func TestStationStatusAndEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Status.Summary != "likely_working" || d.Status.Confidence < 0.89 || d.Status.LastSource == nil || *d.Status.LastSource != "ocm" {
+	if d.Status.Summary != "likely_working" || d.Status.State != "working" || d.Status.Confidence < 0.89 || d.Status.LastSource == nil || *d.Status.LastSource != "ocm" {
 		t.Errorf("detail status = %+v", d.Status)
 	}
 	if len(d.Evidence) != 2 || d.Evidence[0].Source != "ocm" || d.Evidence[0].Note != "Checked" || d.Evidence[1].Kind != "listing" {
@@ -303,11 +309,22 @@ func TestStationStatusAndEvidence(t *testing.T) {
 func TestStationPoints(t *testing.T) {
 	pool := testdb.Open(t)
 	ids := seedAndamans(t, pool)
+	for name, id := range insertStations(t, pool,
+		fixture{name: "Corbyn's Cove", text: "Beach Resort", lat: 11.6420, lon: 92.7480, active: true},
+		fixture{name: "Chidiyatapu", text: "Forest Lodge", lat: 11.5100, lon: 92.7100, active: true},
+		fixture{name: "Garacharma", operator: "statiq", lat: 11.6200, lon: 92.7100, active: true},
+	) {
+		ids[name] = id
+	}
 	ctx := context.Background()
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO station_status (station_id, summary, last_known) VALUES
-		  ($1, 'likely_working', 'working'), ($2, 'unknown', 'broken'), ($3, 'unknown', 'working')`,
-		ids["Aberdeen Bazaar"], ids["Haddo Jetty"], ids["Junglighat"]); err != nil {
+		INSERT INTO station_status (station_id, summary, last_known, last_confirmed_at) VALUES
+		  ($1, 'likely_working', 'working', now() - interval '20 days'),
+		  ($2, 'unknown', 'broken', now() - interval '20 days'),
+		  ($3, 'unknown', 'working', now() - interval '7 months'),
+		  ($4, 'unknown', 'working', now() - interval '2 years'),
+		  ($5, 'likely_broken', 'broken', NULL)`,
+		ids["Aberdeen Bazaar"], ids["Haddo Jetty"], ids["Junglighat"], ids["Corbyn's Cove"], ids["Garacharma"]); err != nil {
 		t.Fatal(err)
 	}
 	pts, err := store.New(pool).StationPoints(ctx, store.StationFilter{BBox: andamans})
@@ -327,9 +344,12 @@ func TestStationPoints(t *testing.T) {
 		name, state string
 		fast        bool
 	}{
-		{"Aberdeen Bazaar", "w", true},
-		{"Haddo Jetty", "l", false},
-		{"Junglighat", "u", false}, // power unknown is not fast
+		{"Aberdeen Bazaar", "working", true},
+		{"Haddo Jetty", "last_broken", false}, // a failure outranks an older confirmation
+		{"Junglighat", "lapsed", false},       // power unknown is not fast
+		{"Corbyn's Cove", "stale", false},
+		{"Chidiyatapu", "never", false}, // never swept
+		{"Garacharma", "broken", false},
 	}
 	for _, c := range cases {
 		p, ok := by[slugOf(c.name)]
@@ -337,8 +357,15 @@ func TestStationPoints(t *testing.T) {
 			t.Errorf("%s: point %+v (found %v), want state %q fast %v", c.name, p, ok, c.state, c.fast)
 		}
 	}
-	if len(by) != 3 {
-		t.Errorf("%d points, want the 3 active stations", len(by))
+	if len(by) != 6 {
+		t.Errorf("%d points, want the 6 active stations", len(by))
+	}
+	// On the wire each state is one letter.
+	for state, code := range map[string]string{"working": "w", "broken": "b", "last_broken": "l", "lapsed": "c", "stale": "o", "never": "n"} {
+		b, err := json.Marshal(store.Point{Slug: "x", State: state})
+		if err != nil || string(b) != `["x",0,0,"`+code+`",0]` {
+			t.Errorf("%s encodes as %s, want code %q", state, b, code)
+		}
 	}
 }
 

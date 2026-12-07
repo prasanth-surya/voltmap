@@ -110,3 +110,19 @@ func TestEvaluateReportsNewestSignal(t *testing.T) {
 		t.Errorf("newest = %q at %v, count %d", got.LastSource, got.LastSignalAt, got.SignalCount)
 	}
 }
+
+func TestEvaluateLastConfirmed(t *testing.T) {
+	got := Evaluate([]Signal{
+		{Kind: KindListing, Status: Working, Source: "bee", ObservedAt: daysAgo(10)},
+		{Kind: KindVerified, Status: Working, Source: "ocm", ObservedAt: daysAgo(200)},
+		{Kind: KindCheckin, Status: Working, Source: "ocm", ObservedAt: daysAgo(90)},
+		{Kind: KindReport, Status: Broken, Source: "driver", ObservedAt: daysAgo(2)},
+	}, now)
+	// A listing is not a confirmation, and a failure is not one that it works.
+	if got.LastConfirmedAt == nil || !got.LastConfirmedAt.Equal(daysAgo(90)) {
+		t.Errorf("last confirmed %v, want the check-in 90 days ago", got.LastConfirmedAt)
+	}
+	if got := Evaluate([]Signal{{Kind: KindListing, Status: Working, Source: "bee", ObservedAt: daysAgo(10)}}, now); got.LastConfirmedAt != nil {
+		t.Errorf("a listing alone gave last confirmed %v", got.LastConfirmedAt)
+	}
+}

@@ -210,7 +210,7 @@ func TestStationPointsEndpoint(t *testing.T) {
 	if len(p) != 5 {
 		t.Fatalf("point %v, want [slug, lon, lat, state, fast]", p)
 	}
-	if _, ok := p[0].(string); !ok || p[3] != "u" {
+	if _, ok := p[0].(string); !ok || p[3] != "n" { // never confirmed
 		t.Errorf("point %v", p)
 	}
 

@@ -70,6 +70,9 @@ type Summary struct {
 	LastSignalAt *time.Time
 	LastSource   string
 	SignalCount  int
+	// When someone last saw it work: a driver, a check-in or a source's
+	// verification. Listings don't count.
+	LastConfirmedAt *time.Time
 }
 
 // Evaluate weighs each signal by its kind and age. Confidence is the
@@ -89,6 +92,10 @@ func Evaluate(signals []Signal, now time.Time) Summary {
 		if out.LastSignalAt == nil || s.ObservedAt.After(*out.LastSignalAt) {
 			at := s.ObservedAt
 			out.LastSignalAt, out.LastKnown, out.LastSource = &at, s.Status, s.Source
+		}
+		if s.Status == Working && s.Kind != KindListing && (out.LastConfirmedAt == nil || s.ObservedAt.After(*out.LastConfirmedAt)) {
+			at := s.ObservedAt
+			out.LastConfirmedAt = &at
 		}
 	}
 
