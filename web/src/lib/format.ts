@@ -29,7 +29,7 @@ export function formatDate(iso: string): string {
 const sourceNames: Record<string, string> = {
   ocm: "Open Charge Map",
   osm: "OpenStreetMap",
-  bee: "BEE register",
+  bee: "BEE list",
   delhi: "Delhi EV",
   community: "Community dataset",
   manual: "Voltmap edits",

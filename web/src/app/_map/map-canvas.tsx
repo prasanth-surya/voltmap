@@ -14,7 +14,7 @@ const CLUSTER = {
 };
 
 const ATTRIBUTION =
-  'Chargers © <a href="https://openchargemap.org" target="_blank" rel="noreferrer">Open Charge Map</a> contributors, ODbL';
+  'Chargers: <a href="https://beeindia.gov.in" target="_blank" rel="noreferrer">BEE</a>, © <a href="https://openchargemap.org" target="_blank" rel="noreferrer">Open Charge Map</a> contributors, ODbL';
 
 type Theme = "light" | "dark";
 
