@@ -1,31 +1,32 @@
 import { formatDate, formatSource } from "./format";
 
-// What a driver sees. Only recent confirmations count as working; a
-// listing, however official, is "not confirmed".
-export type DisplayStatus = "working" | "unconfirmed" | "broken" | "last_broken";
+// What the map shows for a station; the API works it out (see stateSQL in
+// the store). Working and not working come from the status engine.
+// Otherwise the state says how long ago anyone saw the station work: a
+// listing, however official, is never a confirmation.
+export type DisplayStatus = "working" | "lapsed" | "stale" | "never" | "broken" | "last_broken";
 
+// In the order the map key lists them.
 export const DISPLAY_STATUSES: { state: DisplayStatus; label: string }[] = [
   { state: "working", label: "Working" },
-  { state: "unconfirmed", label: "Not confirmed" },
+  { state: "lapsed", label: "Confirmed in the past year" },
+  { state: "stale", label: "Confirmed over a year ago" },
+  { state: "never", label: "Never confirmed" },
   { state: "broken", label: "Not working" },
   { state: "last_broken", label: "Last reported not working" },
 ];
 
-export function displayStatus(summary: string, lastKnown: string | null | undefined): DisplayStatus {
-  if (summary === "likely_working") return "working";
-  if (summary === "likely_broken") return "broken";
-  if (lastKnown === "broken") return "last_broken";
-  return "unconfirmed";
+export const stateLabel = (state: DisplayStatus) => DISPLAY_STATUSES.find((d) => d.state === state)!.label;
+
+// The map points endpoint sends each state as one letter.
+const CODES: Record<DisplayStatus, string> = { working: "w", lapsed: "c", stale: "o", never: "n", broken: "b", last_broken: "l" };
+
+export function pointCode(state: DisplayStatus): string {
+  return CODES[state];
 }
 
-// pointCode is the one-letter state the map points endpoint sends.
-export function pointCode(summary: string, lastKnown: string | null | undefined): string {
-  return { working: "w", broken: "b", last_broken: "l", unconfirmed: "u" }[displayStatus(summary, lastKnown)];
-}
-
-// pointStatus reads the one-letter state the map points endpoint sends.
 export function pointStatus(code: string): DisplayStatus {
-  return ({ w: "working", b: "broken", l: "last_broken" } as const)[code as "w" | "b" | "l"] ?? "unconfirmed";
+  return (Object.keys(CODES) as DisplayStatus[]).find((s) => CODES[s] === code) ?? "never";
 }
 
 const MINUTE = 60 * 1000;
@@ -42,9 +43,9 @@ export function formatAgo(iso: string, now: Date = new Date()): string {
   const days = Math.floor(ms / DAY);
   if (days < 2) return "yesterday";
   if (days < 60) return `${days} days ago`;
-  if (days < 365) return `${Math.floor(days / 30)} months ago`;
-  const years = Math.floor(days / 365);
-  return years === 1 ? "1 year ago" : `${years} years ago`;
+  // Months up to two years: "1 year ago" would hide whether it is 12 or 23.
+  if (days < 730) return `${Math.floor(days / 30)} months ago`;
+  return `${Math.floor(days / 365)} years ago`;
 }
 
 export type StatusInfo = {
@@ -53,7 +54,18 @@ export type StatusInfo = {
   last_known: string | null;
   last_signal_at: string | null;
   last_source: string | null;
+  last_confirmed_at?: string | null;
+  state?: DisplayStatus;
 };
+
+// stateOf reads the API's state, or works out what it can from the summary
+// for a response cached from before the API sent one.
+export function stateOf(s: StatusInfo): DisplayStatus {
+  if (s.state) return s.state;
+  if (s.summary === "likely_working") return "working";
+  if (s.summary === "likely_broken") return "broken";
+  return s.last_known === "broken" ? "last_broken" : "never";
+}
 
 export type EvidenceItem = { source: string; kind: string; status: string; note?: string; observed_at: string };
 
@@ -78,43 +90,59 @@ export const onDate = (iso: string) => `on ${formatDate(iso)}`;
 const reportFaded = 0.15;
 
 // statusHeadline says what is known and how fresh it is, from the status
-// and the newest piece of evidence. when formats dates: formatAgo ("12
-// days ago") in the live panel, onDate on the station page.
+// and the evidence, newest first. It credits the confirmation or failure
+// behind the state, not whatever is newest: a listing can be newer than the
+// check that counts. when formats dates: formatAgo ("12 days ago") in the
+// live panel, onDate on the station page.
 export function statusHeadline(
   s: StatusInfo,
-  newest: EvidenceItem | undefined,
+  evidence: EvidenceItem[],
   when: (iso: string) => string,
 ): { state: DisplayStatus; title: string; detail: string } {
-  const state = displayStatus(s.summary, s.last_known);
-  const title = DISPLAY_STATUSES.find((d) => d.state === state)!.label;
-  const say = (detail: string) => ({ state, title, detail });
-  if (!newest) return say("No source says whether it works.");
+  const state = stateOf(s);
+  const say = (title: string, detail: string) => ({ state, title, detail });
+  const confirmed = evidence.find((e) => e.status === "working" && e.kind !== "listing");
+  const failed = evidence.find((e) => e.status === "broken");
+  const by = (e: EvidenceItem) => (e.kind === "report" ? "by a driver" : `on ${formatSource(e.source)}`);
+  const lastConfirmed = confirmed
+    ? `Last confirmed ${by(confirmed)} ${when(confirmed.observed_at)}.`
+    : s.last_confirmed_at
+      ? `Last confirmed ${when(s.last_confirmed_at)}.`
+      : "";
 
-  const at = when(newest.observed_at);
-  if (newest.kind === "report") {
-    if (newest.status === "broken") {
-      const why = problem(newest.note)?.sentence;
-      return say(`A driver couldn’t charge here ${at}.${why ? ` ${why}` : ""}`);
-    }
-    if (state === "working") return say(`A driver charged here ${at}.`);
-    if (s.confidence >= reportFaded) return say(`A driver charged here ${at}. One more report will confirm it.`);
-    return say(`Last confirmed by a driver ${at}. Nothing since.`);
-  }
-
-  const on = `on ${formatSource(newest.source)}`;
   switch (state) {
     case "working":
-      return say(`Confirmed ${on} ${at}.`);
+      if (!confirmed) return say("Working", "");
+      return say(
+        "Working",
+        confirmed.kind === "report"
+          ? `A driver charged here ${when(confirmed.observed_at)}.`
+          : `Confirmed ${by(confirmed)} ${when(confirmed.observed_at)}.`,
+      );
     case "broken":
-      return say(`Reported not working ${on} ${at}.`);
-    case "last_broken":
-      return say(`Reported not working ${on} ${at}. No report since.`);
+    case "last_broken": {
+      const title = state === "broken" ? "Not working" : "Last reported not working";
+      if (!failed) return say(title, "");
+      if (failed.kind === "report") {
+        const why = problem(failed.note)?.sentence;
+        return say(title, `A driver couldn’t charge here ${when(failed.observed_at)}.${why ? ` ${why}` : ""}`);
+      }
+      return say(title, `Reported not working ${by(failed)} ${when(failed.observed_at)}.`);
+    }
+    case "lapsed":
+      if (confirmed?.kind === "report" && s.confidence >= reportFaded) {
+        return say("Reported working", `A driver charged here ${when(confirmed.observed_at)}. One more report will confirm it.`);
+      }
+      return say("Not confirmed recently", lastConfirmed);
+    case "stale":
+      return say("Not confirmed in over a year", lastConfirmed);
   }
-  if (newest.kind !== "listing") return say(`Last confirmed ${on} ${at}. Nothing since.`);
-  if (newest.source === "bee") {
-    return say(`On the government BEE list dated ${formatDate(newest.observed_at)}. Nobody has confirmed it since.`);
-  }
-  return say(`Mapped ${on} ${at}. Nobody has confirmed it since.`);
+
+  const newest = evidence[0];
+  if (!newest) return say("Never confirmed", "No source says whether it works.");
+  if (newest.source === "bee") return say("Never confirmed", `On the government BEE list dated ${formatDate(newest.observed_at)}.`);
+  const verb = newest.source === "osm" ? "Mapped" : "Listed";
+  return say("Never confirmed", `${verb} on ${formatSource(newest.source)} ${when(newest.observed_at)}.`);
 }
 
 export function evidenceLine(e: EvidenceItem): string {
@@ -128,7 +156,10 @@ export function evidenceLine(e: EvidenceItem): string {
     const what = e.note ?? (e.status === "working" ? "Charged" : "Could not charge");
     return `Driver on ${src}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`;
   }
-  if (e.kind === "listing") return e.source === "bee" ? "On the government BEE list" : `Mapped on ${src}`;
+  if (e.kind === "listing") {
+    if (e.source === "bee") return "On the government BEE list";
+    return `${e.source === "osm" ? "Mapped" : "Listed"} on ${src}`;
+  }
   if (e.note) return `${e.note} on ${src}`;
   return e.status === "working" ? `Marked working on ${src}` : `Marked not working on ${src}`;
 }

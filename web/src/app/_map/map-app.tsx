@@ -59,9 +59,14 @@ export function MapApp() {
 
   const state: LoadState = result.key !== key ? "loading" : result.failed ? "error" : "ready";
   const points = result.points;
-  const inView = useMemo(() => {
-    if (!view) return points.length;
-    return points.filter(([, lon, lat]) => lon >= view.west && lon <= view.east && lat >= view.south && lat <= view.north).length;
+  // Stations in view, and how many of all and of those are confirmed
+  // working: the number that says how much of the map can be trusted.
+  const { inView, working, workingInView } = useMemo(() => {
+    const seen = view
+      ? points.filter(([, lon, lat]) => lon >= view.west && lon <= view.east && lat >= view.south && lat <= view.north)
+      : points;
+    const isWorking = (p: Point) => p[3] === "w";
+    return { inView: seen.length, working: points.filter(isWorking).length, workingInView: seen.filter(isWorking).length };
   }, [points, view]);
   // With nothing in view, the summary points to the closest match instead.
   const nearest = useMemo(
@@ -118,6 +123,8 @@ export function MapApp() {
           operators={operators}
           total={points.length}
           inView={inView}
+          working={working}
+          workingInView={workingInView}
           nearest={nearest}
           onShowNearest={() => nearest && select(nearest.slug)}
           state={state}

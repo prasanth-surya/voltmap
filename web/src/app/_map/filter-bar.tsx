@@ -27,6 +27,8 @@ type Props = {
   operators: Operator[];
   total: number;
   inView: number;
+  working: number; // confirmed working, in India and in view
+  workingInView: number;
   nearest: { slug: string; metres: number } | null; // set when nothing is in view
   onShowNearest: () => void;
   state: LoadState;
@@ -39,7 +41,20 @@ const chip =
 const chipOff = "border-border bg-card text-fg hover:border-fg/30";
 const chipOn = "border-fg bg-fg text-bg";
 
-export function FilterBar({ filters, onChange, operators, total, inView, nearest, onShowNearest, state, onRetry, onList }: Props) {
+export function FilterBar({
+  filters,
+  onChange,
+  operators,
+  total,
+  inView,
+  working,
+  workingInView,
+  nearest,
+  onShowNearest,
+  state,
+  onRetry,
+  onList,
+}: Props) {
   // On a phone, rare plugs, power and operator fold away so the map keeps
   // its room.
   const [more, setMore] = useState(false);
@@ -75,6 +90,8 @@ export function FilterBar({ filters, onChange, operators, total, inView, nearest
             filters={filters}
             total={total}
             inView={inView}
+            working={working}
+            workingInView={workingInView}
             nearest={nearest}
             state={state}
             onRetry={onRetry}
@@ -171,6 +188,8 @@ function Summary({
   filters,
   total,
   inView,
+  working,
+  workingInView,
   nearest,
   state,
   onRetry,
@@ -180,6 +199,8 @@ function Summary({
   filters: Filters;
   total: number;
   inView: number;
+  working: number;
+  workingInView: number;
   nearest: { metres: number } | null;
   state: LoadState;
   onRetry: () => void;
@@ -237,7 +258,13 @@ function Summary({
   }
   return (
     <p className={`${line} tabular-nums`} aria-live="polite">
-      {inView === total ? `${formatCount(total)} stations` : `${formatCount(inView)} here · ${formatCount(total)} in India`}
+      {filters.working
+        ? inView === total
+          ? `${formatCount(total)} stations`
+          : `${formatCount(inView)} here · ${formatCount(total)} in India`
+        : inView === total
+          ? `${formatCount(total)} stations · ${formatCount(working)} confirmed working`
+          : `${formatCount(inView)} here · ${formatCount(workingInView)} confirmed working`}
       {clear}
     </p>
   );

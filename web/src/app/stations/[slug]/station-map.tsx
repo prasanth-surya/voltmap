@@ -42,12 +42,20 @@ export function StationMap({ lat, lon, status, name }: { lat: number; lon: numbe
           id: "station",
           type: "circle",
           source: "station",
+          // The same look as the station's pin on the main map.
           paint: {
             "circle-radius": 9,
             "circle-color": status === "working" ? c.ok : status === "broken" ? c.bad : c.ring,
             "circle-stroke-width": 3,
             "circle-stroke-color":
-              status === "working" || status === "broken" ? c.halo : status === "last_broken" ? c.bad : c.grey,
+              status === "working" || status === "broken"
+                ? c.halo
+                : status === "last_broken"
+                  ? c.bad
+                  : status === "lapsed"
+                    ? c.ok
+                    : c.grey,
+            "circle-stroke-opacity": status === "never" ? 0.55 : 1,
           },
         });
       });

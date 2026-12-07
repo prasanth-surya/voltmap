@@ -14,14 +14,14 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const name = s?.name ?? "EV charger";
   const where = s ? [s.operator?.name, s.city].filter(Boolean).join(" · ") : "";
   const plugs = (s?.connectors ?? []).slice(0, 3);
-  const h = s ? statusHeadline(s.status, s.evidence[0], onDate) : null;
+  const h = s ? statusHeadline(s.status, s.evidence, onDate) : null;
   const c = STATUS_COLORS.light;
   const mark =
     h?.state === "working"
       ? { background: c.ok }
       : h?.state === "broken"
         ? { background: c.bad }
-        : { border: `4px solid ${h?.state === "last_broken" ? c.bad : c.grey}` };
+        : { border: `4px solid ${h?.state === "last_broken" ? c.bad : h?.state === "lapsed" ? c.ok : c.grey}` };
 
   return new ImageResponse(
     (
@@ -52,7 +52,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 18, fontSize: 30 }}>
               <div style={{ width: 24, height: 24, borderRadius: 12, ...mark }} />
               <span>{h.title}</span>
-              <span style={{ color: "#5b6270" }}>{h.detail.replace(/\. Nobody has confirmed it since\.$|\. Nothing since\.$|\. No report since\.$/, ".")}</span>
+              <span style={{ color: "#5b6270" }}>{h.detail}</span>
             </div>
           )}
         </div>

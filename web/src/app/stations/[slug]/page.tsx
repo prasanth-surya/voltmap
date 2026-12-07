@@ -16,7 +16,7 @@ import {
 } from "@/components/station-parts";
 import { getConnectorTypes, getStation } from "@/lib/api";
 import { formatPower } from "@/lib/format";
-import { displayStatus, onDate, statusHeadline } from "@/lib/status";
+import { onDate, stateOf, statusHeadline } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import { PageReport } from "./page-report";
 import { StationMap } from "./station-map";
@@ -40,8 +40,8 @@ function describe(s: Station, types: ConnectorType[]): string {
     ? `${types.find((t) => t.code === fastest.type)?.name ?? "EV"}${fastest.power_kw ? ` ${formatPower(fastest.power_kw)}` : ""}`
     : "EV";
   const by = operatorLine(s) ? `, run by ${s.operator!.name}` : "";
-  const h = statusHeadline(s.status, s.evidence[0], onDate);
-  return `${plug} charger at ${s.name}${s.city && !s.name.includes(s.city) ? `, ${s.city}` : ""}${by}. ${h.title}. ${h.detail}`;
+  const h = statusHeadline(s.status, s.evidence, onDate);
+  return `${plug} charger at ${s.name}${s.city && !s.name.includes(s.city) ? `, ${s.city}` : ""}${by}. ${h.title}.${h.detail ? ` ${h.detail}` : ""}`;
 }
 
 export default function StationPage({ params }: PageProps<"/stations/[slug]">) {
@@ -91,7 +91,7 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
       </div>
 
       <aside className="flex flex-col gap-3 [grid-area:side] md:row-span-2">
-        <StationMap lat={s.lat} lon={s.lon} status={displayStatus(s.status.summary, s.status.last_known)} name={s.name} />
+        <StationMap lat={s.lat} lon={s.lon} status={stateOf(s.status)} name={s.name} />
         <DirectionsLink to={s} name={s.name} className={`${button} bg-fg text-bg hover:bg-fg/85`}>
           <DirectionsIcon className="size-[18px]" />
           Directions

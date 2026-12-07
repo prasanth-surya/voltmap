@@ -7,9 +7,11 @@ import { StatusMark } from "./status-mark";
 
 const tint: Record<DisplayStatus, string> = {
   working: "bg-ok/10",
+  lapsed: "bg-ok/5",
+  stale: "bg-surface-2",
+  never: "bg-surface-2",
   broken: "bg-bad/10",
   last_broken: "bg-bad/5",
-  unconfirmed: "bg-surface-2",
 };
 
 // StatusBlock says whether the station works and how fresh that is. when
@@ -24,14 +26,14 @@ export function StatusBlock({
   when: (iso: string) => string;
   children?: React.ReactNode;
 }) {
-  const h = statusHeadline(station.status, station.evidence[0], when);
+  const h = statusHeadline(station.status, station.evidence, when);
   return (
     <div className={`rounded-xl px-3.5 py-3 ${tint[h.state]}`}>
       <div className="flex gap-3">
         <StatusMark state={h.state} className="mt-[3px] size-3.5" />
         <div className="min-w-0 text-sm">
           <p className="font-semibold">{h.title}</p>
-          <p className="mt-0.5 text-muted">{h.detail}</p>
+          {h.detail && <p className="mt-0.5 text-muted">{h.detail}</p>}
         </div>
       </div>
       {children}

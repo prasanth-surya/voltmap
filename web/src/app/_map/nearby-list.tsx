@@ -5,7 +5,7 @@ import { StatusMark } from "@/components/status-mark";
 import { fetchNear } from "@/lib/browser-api";
 import { hasFilters, type Filters } from "@/lib/filters";
 import { formatDistance, formatPower } from "@/lib/format";
-import { DISPLAY_STATUSES, displayStatus } from "@/lib/status";
+import { stateLabel, stateOf } from "@/lib/status";
 import type { StationSummary } from "@/lib/types";
 import { CloseIcon } from "./icons";
 import { sheet } from "./station-panel";
@@ -99,8 +99,8 @@ export function NearbyList({ origin, filters, onPick, onClearFilters, onClose }:
         {!loading && !load.failed && load.stations.length > 0 && (
           <ul>
             {load.stations.map((s) => {
-              const state = displayStatus(s.status, s.last_known);
-              const label = DISPLAY_STATUSES.find((d) => d.state === state)!.label;
+              const state = stateOf({ summary: s.status, last_known: s.last_known, state: s.state, confidence: 0, last_signal_at: null, last_source: null });
+              const label = stateLabel(state);
               return (
                 <li key={s.id}>
                   <button

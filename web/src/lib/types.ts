@@ -1,4 +1,4 @@
-import type { EvidenceItem, StatusInfo } from "./status";
+import type { DisplayStatus, EvidenceItem, StatusInfo } from "./status";
 
 // Shapes returned by the Voltmap API.
 
@@ -18,6 +18,7 @@ export type StationSummary = {
   types: string[];
   status: string;
   last_known: string | null;
+  state?: DisplayStatus;
   distance_m?: number;
 };
 

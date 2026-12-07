@@ -84,8 +84,11 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
   map.addSource("stations", { type: "geojson", data });
 
   const state = ["get", "state"];
-  const order = ["match", state, "working", 3, "broken", 2, "last_broken", 1, 0];
+  // Confirmed and failing stations draw on top; never-confirmed ones under.
+  const order = ["match", state, "working", 5, "broken", 4, "last_broken", 3, "lapsed", 2, "stale", 1, 0];
 
+  // At country zoom, a dot whose colour says what is known and whose
+  // strength says how fresh: never-confirmed listings fade into a haze.
   map.addLayer({
     id: "station-dots",
     type: "circle",
@@ -93,19 +96,22 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
     maxzoom: PIN_ZOOM,
     layout: { "circle-sort-key": order as never },
     paint: {
-      "circle-color": ["match", state, "working", c.ok, ["broken", "last_broken"], c.bad, c.grey] as never,
-      "circle-opacity": ["match", state, "unconfirmed", 0.5, 1] as never,
+      "circle-color": ["match", state, ["working", "lapsed"], c.ok, ["broken", "last_broken"], c.bad, c.grey] as never,
+      "circle-opacity": ["match", state, ["lapsed", "stale"], 0.55, "never", 0.3, 1] as never,
       "circle-radius": [
         "interpolate", ["linear"], ["zoom"],
-        4, ["match", state, "working", 2.6, ["broken", "last_broken"], 2.2, 1.4],
-        8.99, ["match", state, "working", 4.2, ["broken", "last_broken"], 3.4, 2.4],
+        4, ["match", state, "working", 2.6, ["broken", "last_broken"], 2.2, "lapsed", 2, "stale", 1.6, 1.3],
+        8.99, ["match", state, "working", 4.2, ["broken", "last_broken"], 3.4, "lapsed", 3.2, "stale", 2.6, 2.2],
       ] as never,
-      "circle-stroke-width": ["match", state, "unconfirmed", 0, 0.75] as never,
+      "circle-stroke-width": ["match", state, ["working", "broken", "last_broken"], 0.75, 0] as never,
       "circle-stroke-color": c.halo,
     },
   });
 
+  // Closer in, pins. Filled: confirmed now. Ring: green if it worked within
+  // the year, grey if longer ago, faint if nobody ever confirmed it.
   const fast = ["get", "fast"];
+  const size = (slow: number, quick: number) => ["*", ["case", fast, quick, slow], ["match", state, "never", 0.85, 1]];
   map.addLayer({
     id: "station-pins",
     type: "circle",
@@ -114,14 +120,10 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
     layout: { "circle-sort-key": order as never },
     paint: {
       "circle-color": ["match", state, "working", c.ok, "broken", c.bad, c.ring] as never,
-      "circle-stroke-color": ["match", state, ["working", "broken"], c.halo, "last_broken", c.bad, c.grey] as never,
-      "circle-stroke-width": ["match", state, ["working", "broken"], 1.5, 2] as never,
-      "circle-radius": [
-        "interpolate", ["linear"], ["zoom"],
-        PIN_ZOOM, ["case", fast, 7.8, 4.6],
-        12, ["case", fast, 9.9, 5.8],
-        15, ["case", fast, 12, 7],
-      ] as never,
+      "circle-stroke-color": ["match", state, ["working", "broken"], c.halo, "lapsed", c.ok, "last_broken", c.bad, c.grey] as never,
+      "circle-stroke-width": ["match", state, ["working", "broken", "never"], 1.5, 2] as never,
+      "circle-stroke-opacity": ["match", state, "never", 0.55, 1] as never,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], PIN_ZOOM, size(4.6, 7.8), 12, size(5.8, 9.9), 15, size(7, 12)] as never,
     },
   });
 

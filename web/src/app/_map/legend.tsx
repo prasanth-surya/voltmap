@@ -9,7 +9,9 @@ const card = "rounded-xl border border-border bg-card shadow-[0_4px_16px_-8px_rg
 function KeyList() {
   return (
     <>
-      <ul aria-label="Map key" className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+      {/* Down the first column, how long since anyone saw it work; down
+          the second, never and failures. */}
+      <ul aria-label="Map key" className="grid grid-flow-col grid-cols-2 grid-rows-3 gap-x-4 gap-y-1.5">
         {DISPLAY_STATUSES.map(({ state, label }) => (
           <li key={state} className="flex items-center gap-1.5">
             <StatusMark state={state} />
@@ -46,7 +48,7 @@ export function Legend() {
         >
           <span className="flex -space-x-1" aria-hidden="true">
             <StatusMark state="working" />
-            <StatusMark state="unconfirmed" />
+            <StatusMark state="never" />
             <StatusMark state="broken" />
           </span>
           {open ? "Hide key" : "Key"}

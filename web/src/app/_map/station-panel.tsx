@@ -15,7 +15,7 @@ import {
   StatusBlock,
 } from "@/components/station-parts";
 import { fetchStation } from "@/lib/browser-api";
-import { formatAgo, pointCode } from "@/lib/status";
+import { formatAgo, pointCode, stateOf } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import { ArrowRightIcon, CloseIcon, DirectionsIcon } from "./icons";
 
@@ -103,7 +103,7 @@ export function StationPanel({ slug, connectorTypes, onClose, onStatus }: Props)
             headingRef={heading}
             onChange={(s) => {
               setLoad({ state: "ready", station: s });
-              onStatus(s.slug, pointCode(s.status.summary, s.status.last_known));
+              onStatus(s.slug, pointCode(stateOf(s.status)));
             }}
           />
         )}
