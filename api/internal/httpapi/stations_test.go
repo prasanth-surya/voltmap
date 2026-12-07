@@ -189,3 +189,35 @@ func TestReferenceEndpoints(t *testing.T) {
 		t.Error("no operators")
 	}
 }
+
+func TestStationPointsEndpoint(t *testing.T) {
+	h, _ := newTestServer(t)
+	var body struct {
+		Points [][]any `json:"points"`
+	}
+	get(t, h, "/v1/stations/points?bbox="+lakshadweep, http.StatusOK, &body)
+	if len(body.Points) != 2 {
+		t.Fatalf("%d points, want 2", len(body.Points))
+	}
+	p := body.Points[0]
+	if len(p) != 5 {
+		t.Fatalf("point %v, want [slug, lon, lat, state, fast]", p)
+	}
+	if _, ok := p[0].(string); !ok || p[3] != "u" {
+		t.Errorf("point %v", p)
+	}
+
+	var e errorBody
+	get(t, h, "/v1/stations/points?bbox="+lakshadweep+"&types=warp", http.StatusBadRequest, &e)
+}
+
+func TestSourcesEndpoint(t *testing.T) {
+	h, _ := newTestServer(t)
+	var body struct {
+		Sources []store.SourceInfo `json:"sources"`
+	}
+	get(t, h, "/v1/sources", http.StatusOK, &body)
+	if body.Sources == nil {
+		t.Error("sources missing")
+	}
+}

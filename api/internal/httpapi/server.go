@@ -45,9 +45,11 @@ func NewRouter(log zerolog.Logger, db Pinger, st *store.Store) http.Handler {
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/stations", h.list)
 		r.Get("/stations/near", h.near)
+		r.Get("/stations/points", h.points)
 		r.Get("/stations/{id}", h.get)
 		r.Get("/connector-types", h.connectorTypes)
 		r.Get("/operators", h.operators)
+		r.Get("/sources", h.sources)
 	})
 	return r
 }

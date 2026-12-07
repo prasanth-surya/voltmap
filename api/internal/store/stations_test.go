@@ -299,3 +299,127 @@ func TestStationStatusAndEvidence(t *testing.T) {
 		t.Errorf("evidence = %+v, want OCM's check first", d.Evidence)
 	}
 }
+
+func TestStationPoints(t *testing.T) {
+	pool := testdb.Open(t)
+	ids := seedAndamans(t, pool)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO station_status (station_id, summary, last_known) VALUES
+		  ($1, 'likely_working', 'working'), ($2, 'unknown', 'broken'), ($3, 'unknown', 'working')`,
+		ids["Aberdeen Bazaar"], ids["Haddo Jetty"], ids["Junglighat"]); err != nil {
+		t.Fatal(err)
+	}
+	pts, err := store.New(pool).StationPoints(ctx, store.StationFilter{BBox: andamans})
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]store.Point{}
+	for _, p := range pts {
+		by[p.Slug] = p
+	}
+	slugOf := func(name string) string {
+		var slug string
+		_ = pool.QueryRow(ctx, `SELECT slug FROM stations WHERE id = $1`, ids[name]).Scan(&slug)
+		return slug
+	}
+	cases := []struct {
+		name, state string
+		fast        bool
+	}{
+		{"Aberdeen Bazaar", "w", true},
+		{"Haddo Jetty", "l", false},
+		{"Junglighat", "u", false}, // power unknown is not fast
+	}
+	for _, c := range cases {
+		p, ok := by[slugOf(c.name)]
+		if !ok || p.State != c.state || p.Fast != c.fast {
+			t.Errorf("%s: point %+v (found %v), want state %q fast %v", c.name, p, ok, c.state, c.fast)
+		}
+	}
+	if len(by) != 3 {
+		t.Errorf("%d points, want the 3 active stations", len(by))
+	}
+}
+
+func TestStationLinks(t *testing.T) {
+	pool := testdb.Open(t)
+	ids := seedAndamans(t, pool)
+	ctx := context.Background()
+	src := "links-test-" + ids["Aberdeen Bazaar"][:8]
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM source_records WHERE external_id IN ('497874', 'node/42', 'evs_1')`)
+	})
+	for _, r := range []struct{ source, id string }{{"ocm", "497874"}, {"osm", "node/42"}, {"bee", "evs_1"}} {
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO source_records (source, external_id, station_id, raw, normalised, content_hash, fetched_at)
+			VALUES ($1, $2, $3, '{}', '{}', '\x00', now())`, r.source, r.id, ids["Aberdeen Bazaar"]); err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+	}
+	d, err := store.New(pool).Station(ctx, ids["Aberdeen Bazaar"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"ocm": "https://openchargemap.org/site/poi/details/497874",
+		"osm": "https://www.openstreetmap.org/node/42",
+	}
+	if len(d.Links) != len(want) {
+		t.Fatalf("links = %+v, want %v", d.Links, want)
+	}
+	for _, l := range d.Links {
+		if want[l.Source] != l.URL {
+			t.Errorf("link %+v, want %s", l, want[l.Source])
+		}
+	}
+}
+
+func TestSourceFreshness(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+	src := "fresh-test"
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM ingestion_runs WHERE source = $1`, src) })
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO ingestion_runs (source, started_at, finished_at, records_seen) VALUES
+		  ($1, '2026-12-01T02:00:00Z', '2026-12-01T02:01:00Z', 10),
+		  ($1, '2026-12-07T02:00:00Z', '2026-12-07T02:01:00Z', 12),
+		  ($1, '2026-12-08T02:00:00Z', '2026-12-08T02:05:00Z', NULL)`, src); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE ingestion_runs SET error = 'HTTP 504' WHERE source = $1 AND started_at = '2026-12-08T02:00:00Z'`, src); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.New(pool).Sources(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range got {
+		if s.Source == src {
+			if s.LastImport == nil || s.LastImport.UTC().Format("2006-01-02") != "2026-12-07" {
+				t.Errorf("last good import = %v, want 7 Dec (the 8 Dec run failed)", s.LastImport)
+			}
+			return
+		}
+	}
+	t.Errorf("source %s missing from %+v", src, got)
+}
+
+func TestStationsNearFilters(t *testing.T) {
+	pool := testdb.Open(t)
+	ids := seedAndamans(t, pool)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `INSERT INTO station_status (station_id, summary, last_known) VALUES ($1, 'likely_working', 'working')`,
+		ids["Junglighat"]); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.New(pool).StationsNear(ctx, store.NearFilter{
+		Lat: 11.6670, Lon: 92.7360, RadiusM: 5000, Limit: 10, Status: "likely_working", Operator: "statiq",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Name != "Junglighat" {
+		t.Errorf("near with filters = %v", names(got))
+	}
+}

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"regexp"
 	"time"
@@ -39,6 +40,8 @@ type NearFilter struct {
 	RadiusM  float64
 	Types    []string
 	MinKW    float64
+	Operator string
+	Status   string
 	Limit    int
 }
 
@@ -95,6 +98,24 @@ type Station struct {
 	SourceUpdatedAt *time.Time    `json:"source_updated_at"`
 	Status          StationStatus `json:"status"`
 	Evidence        []Evidence    `json:"evidence"` // newest first
+	Links           []Link        `json:"links"`    // the station's pages on sources people can edit
+}
+
+type Link struct {
+	Source string `json:"source"`
+	URL    string `json:"url"`
+}
+
+// sourcePage gives the public page for a source record, where anyone can
+// correct the station or add a check-in. BEE has no such page.
+func sourcePage(source, externalID string) string {
+	switch source {
+	case "ocm":
+		return "https://openchargemap.org/site/poi/details/" + externalID
+	case "osm":
+		return "https://www.openstreetmap.org/" + externalID
+	}
+	return ""
 }
 
 type StationStatus struct {
@@ -136,6 +157,62 @@ const connectorMatch = `
 	    AND (cardinality(@types::text[]) = 0 OR c.type_code = ANY(@types))
 	    AND (@min_kw = 0 OR c.power_kw >= @min_kw)))`
 
+// filterClause applies a StationFilter; see filterArgs.
+const filterClause = `
+	s.merged_into IS NULL
+	AND s.lat BETWEEN @min_lat AND @max_lat AND s.lon BETWEEN @min_lon AND @max_lon
+	AND (@inactive OR s.is_active)
+	AND (@operator = '' OR o.slug = @operator)
+	AND (@access = '' OR s.access = @access)
+	AND (@status = '' OR coalesce(ss.summary, 'unknown') = @status)
+	AND` + connectorMatch
+
+func filterArgs(f StationFilter) pgx.NamedArgs {
+	return pgx.NamedArgs{
+		"min_lon": f.BBox.MinLon, "min_lat": f.BBox.MinLat,
+		"max_lon": f.BBox.MaxLon, "max_lat": f.BBox.MaxLat,
+		"types": nonNil(f.Types), "min_kw": f.MinKW,
+		"operator": f.Operator, "access": f.Access, "status": f.Status,
+		"inactive": f.IncludeInactive,
+	}
+}
+
+// Point is the least a map pin needs. It encodes as a JSON array,
+// [slug, lon, lat, state, fast], to keep the whole-country load small.
+// State is w (working), b (not working), l (last reported not working) or
+// u (not confirmed).
+type Point struct {
+	Slug     string
+	Lon, Lat float64
+	State    string
+	Fast     bool // a connector of 50 kW or more
+}
+
+func (p Point) MarshalJSON() ([]byte, error) {
+	fast := 0
+	if p.Fast {
+		fast = 1
+	}
+	return json.Marshal([]any{p.Slug, p.Lon, p.Lat, p.State, fast})
+}
+
+// StationPoints returns map pins for every station the filter matches.
+func (s *Store) StationPoints(ctx context.Context, f StationFilter) ([]Point, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT s.slug, s.lon, s.lat,
+		       CASE WHEN ss.summary = 'likely_working' THEN 'w'
+		            WHEN ss.summary = 'likely_broken' THEN 'b'
+		            WHEN ss.last_known = 'broken' THEN 'l'
+		            ELSE 'u' END,
+		       coalesce((SELECT max(c.power_kw) >= 50 FROM connectors c WHERE c.station_id = s.id), false)`+
+		summaryJoins+`
+		WHERE`+filterClause, filterArgs(f))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Point])
+}
+
 // Stations lists stations inside a box, ordered by id. It returns the
 // cursor for the next page, or "" on the last page.
 func (s *Store) Stations(ctx context.Context, f StationFilter) ([]StationSummary, string, error) {
@@ -143,22 +220,11 @@ func (s *Store) Stations(ctx context.Context, f StationFilter) ([]StationSummary
 	if limit <= 0 {
 		limit = 1000
 	}
-	args := pgx.NamedArgs{
-		"min_lon": f.BBox.MinLon, "min_lat": f.BBox.MinLat,
-		"max_lon": f.BBox.MaxLon, "max_lat": f.BBox.MaxLat,
-		"types": nonNil(f.Types), "min_kw": f.MinKW,
-		"operator": f.Operator, "access": f.Access, "status": f.Status,
-		"inactive": f.IncludeInactive, "cursor": f.Cursor, "limit": limit + 1,
-	}
+	args := filterArgs(f)
+	args["cursor"], args["limit"] = f.Cursor, limit+1
 	rows, err := s.db.Query(ctx, `SELECT`+summaryColumns+summaryJoins+`
-		WHERE s.merged_into IS NULL
-		  AND s.lat BETWEEN @min_lat AND @max_lat AND s.lon BETWEEN @min_lon AND @max_lon
-		  AND (@inactive OR s.is_active)
-		  AND (@operator = '' OR o.slug = @operator)
-		  AND (@access = '' OR s.access = @access)
-		  AND (@status = '' OR coalesce(ss.summary, 'unknown') = @status)
+		WHERE`+filterClause+`
 		  AND (@cursor = '' OR s.id > @cursor::uuid)
-		  AND`+connectorMatch+`
 		ORDER BY s.id
 		LIMIT @limit`, args)
 	if err != nil {
@@ -181,12 +247,15 @@ func (s *Store) StationsNear(ctx context.Context, f NearFilter) ([]StationSummar
 	args := pgx.NamedArgs{
 		"lat": f.Lat, "lon": f.Lon, "radius": f.RadiusM,
 		"types": nonNil(f.Types), "min_kw": f.MinKW, "limit": f.Limit,
+		"operator": f.Operator, "status": f.Status,
 	}
 	rows, err := s.db.Query(ctx, `
 		WITH here AS (SELECT ST_SetSRID(ST_MakePoint(@lon, @lat), 4326)::geography AS g)
 		SELECT`+summaryColumns+`, ST_Distance(s.geom, here.g)`+summaryJoins+`, here
 		WHERE s.merged_into IS NULL AND s.is_active
 		  AND ST_DWithin(s.geom, here.g, @radius)
+		  AND (@operator = '' OR o.slug = @operator)
+		  AND (@status = '' OR coalesce(ss.summary, 'unknown') = @status)
 		  AND`+connectorMatch+`
 		ORDER BY s.geom <-> here.g
 		LIMIT @limit`, args)
@@ -261,7 +330,28 @@ func (s *Store) Station(ctx context.Context, idOrSlug string) (Station, error) {
 		return Station{}, err
 	}
 	st.Evidence, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Evidence])
-	return st, err
+	if err != nil {
+		return Station{}, err
+	}
+
+	rows, err = s.db.Query(ctx, `
+		SELECT source, external_id FROM source_records WHERE station_id = $1 ORDER BY source, external_id`, st.ID)
+	if err != nil {
+		return Station{}, err
+	}
+	st.Links = []Link{}
+	for rows.Next() {
+		var source, id string
+		if err := rows.Scan(&source, &id); err != nil {
+			rows.Close()
+			return Station{}, err
+		}
+		if url := sourcePage(source, id); url != "" {
+			st.Links = append(st.Links, Link{Source: source, URL: url})
+		}
+	}
+	rows.Close()
+	return st, rows.Err()
 }
 
 func summaryDest(st *StationSummary) []any {
