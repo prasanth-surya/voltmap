@@ -1,0 +1,22 @@
+import type { DisplayStatus } from "@/lib/status";
+
+// StatusMark draws a status the way the map does: filled when confirmed,
+// a ring when not, and an × on anything not working.
+export function StatusMark({ state, className = "size-3" }: { state: DisplayStatus; className?: string }) {
+  const ring = "text-status-grey";
+  const look = {
+    working: { fill: "currentColor", stroke: "none", color: "text-ok" },
+    unconfirmed: { fill: "none", stroke: "currentColor", color: ring },
+    broken: { fill: "currentColor", stroke: "none", color: "text-bad" },
+    last_broken: { fill: "none", stroke: "currentColor", color: "text-bad" },
+  }[state];
+  const crossColour = state === "broken" ? "var(--card)" : "currentColor";
+  return (
+    <svg viewBox="0 0 12 12" className={`${className} shrink-0 ${look.color}`} aria-hidden="true">
+      <circle cx="6" cy="6" r={look.fill === "none" ? 4.75 : 5.5} fill={look.fill} stroke={look.stroke} strokeWidth="1.5" />
+      {(state === "broken" || state === "last_broken") && (
+        <path d="M4.2 4.2l3.6 3.6M7.8 4.2L4.2 7.8" stroke={crossColour} strokeWidth="1.4" strokeLinecap="round" />
+      )}
+    </svg>
+  );
+}

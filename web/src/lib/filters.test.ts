@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyFilters, filtersToParams, parseFilters, stationsQuery } from "./filters";
+import { emptyFilters, filtersToParams, nearQuery, parseFilters, stationsQuery } from "./filters";
 
 describe("parseFilters", () => {
   it("reads types, power and operator", () => {
@@ -35,5 +35,19 @@ describe("stationsQuery", () => {
     expect(q.get("status")).toBe("likely_working");
     expect(q.get("cursor")).toBe("abc");
     expect(q.get("limit")).toBe("5000");
+  });
+});
+
+describe("nearQuery", () => {
+  it("asks for the nearest matching stations around a point", () => {
+    const q = new URLSearchParams(nearQuery({ types: ["ccs2"], minKw: 50, operator: "", working: true }, 12.97, 77.59));
+    expect(q.get("lat")).toBe("12.97");
+    expect(q.get("lon")).toBe("77.59");
+    expect(q.get("radius_km")).toBe("100");
+    expect(q.get("limit")).toBe("20");
+    expect(q.get("types")).toBe("ccs2");
+    expect(q.get("min_kw")).toBe("50");
+    expect(q.get("status")).toBe("likely_working");
+    expect(q.has("bbox")).toBe(false);
   });
 });

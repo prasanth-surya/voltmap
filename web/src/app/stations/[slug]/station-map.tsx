@@ -47,13 +47,7 @@ export function StationMap({ lat, lon, status, name }: { lat: number; lon: numbe
             "circle-color": status === "working" ? c.ok : status === "broken" ? c.bad : c.ring,
             "circle-stroke-width": 3,
             "circle-stroke-color":
-              status === "working" || status === "broken"
-                ? c.halo
-                : status === "listed"
-                  ? c.ok
-                  : status === "last_broken"
-                    ? c.bad
-                    : c.grey,
+              status === "working" || status === "broken" ? c.halo : status === "last_broken" ? c.bad : c.grey,
           },
         });
       });

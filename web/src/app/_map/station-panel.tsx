@@ -2,8 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ShareButton } from "@/components/share-button";
+import {
+  ConnectorList,
+  directionsURL,
+  EvidenceList,
+  operatorLine,
+  placeLine,
+  SourceLinks,
+  StationFacts,
+  StatusBlock,
+} from "@/components/station-parts";
 import { fetchStation } from "@/lib/browser-api";
-import { ConnectorList, directionsURL, EvidenceList, placeLine, StationFacts, StatusBlock } from "@/components/station-parts";
 import { formatAgo } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import { ArrowRightIcon, CloseIcon, DirectionsIcon } from "./icons";
@@ -15,6 +25,9 @@ type Props = {
 };
 
 type Load = { state: "loading" } | { state: "error" } | { state: "ready"; station: Station };
+
+export const sheet =
+  "pointer-events-auto fixed inset-x-0 bottom-0 z-20 flex max-h-[min(70dvh,38rem)] flex-col rounded-t-2xl border-t border-border bg-card shadow-[0_-8px_32px_-12px_rgb(15_23_42/0.3)] md:inset-x-auto md:top-4 md:right-4 md:bottom-4 md:max-h-none md:w-[23.5rem] md:rounded-2xl md:border";
 
 export function StationPanel({ slug, connectorTypes, onClose }: Props) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -33,6 +46,14 @@ export function StationPanel({ slug, connectorTypes, onClose }: Props) {
     return () => ctrl.abort();
   }, [slug, attempt]);
 
+  // Focus moves into the panel and goes back where it came from on close.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    return () => {
+      if (before && document.contains(before)) before.focus({ preventScroll: true });
+    };
+  }, []);
+
   useEffect(() => {
     if (load.state === "ready") heading.current?.focus({ preventScroll: true });
   }, [load.state]);
@@ -44,16 +65,13 @@ export function StationPanel({ slug, connectorTypes, onClose }: Props) {
   }, [onClose]);
 
   return (
-    <aside
-      aria-label="Charger details"
-      className="pointer-events-auto fixed inset-x-0 bottom-0 z-20 flex max-h-[min(68dvh,36rem)] flex-col rounded-t-2xl border-t border-border bg-card shadow-[0_-8px_32px_-12px_rgb(15_23_42/0.3)] md:inset-x-auto md:top-4 md:right-4 md:bottom-4 md:max-h-none md:w-[23.5rem] md:rounded-2xl md:border"
-    >
+    <aside aria-label="Charger details" className={sheet}>
       <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border md:hidden" aria-hidden="true" />
       <button
         type="button"
         onClick={onClose}
-        aria-label="Close"
-        className="absolute top-3 right-3 grid size-9 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg"
+        aria-label="Close charger details"
+        className="absolute top-2.5 right-2.5 grid size-10 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg"
       >
         <CloseIcon />
       </button>
@@ -69,15 +87,13 @@ export function StationPanel({ slug, connectorTypes, onClose }: Props) {
                 setLoad({ state: "loading" });
                 setAttempt((n) => n + 1);
               }}
-              className="mt-2 text-sm font-medium text-accent underline-offset-4 hover:underline"
+              className="mt-2 text-sm font-medium underline decoration-fg/30 underline-offset-4 hover:decoration-fg"
             >
               Try again
             </button>
           </div>
         )}
-        {load.state === "ready" && (
-          <StationDetails station={load.station} connectorTypes={connectorTypes} headingRef={heading} />
-        )}
+        {load.state === "ready" && <StationDetails station={load.station} connectorTypes={connectorTypes} headingRef={heading} />}
       </div>
     </aside>
   );
@@ -92,47 +108,36 @@ function StationDetails({
   connectorTypes: ConnectorType[];
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }) {
+  const operator = operatorLine(s);
   const place = placeLine(s);
+  const button =
+    "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-medium transition-colors duration-150 md:h-10 md:text-sm";
 
   return (
     <>
-      <h2
-        ref={headingRef}
-        tabIndex={-1}
-        className="pr-10 text-lg leading-snug font-semibold tracking-tight text-balance outline-none"
-      >
+      <h2 ref={headingRef} tabIndex={-1} className="pr-10 text-lg leading-snug font-semibold tracking-tight text-balance outline-none">
         {s.name}
       </h2>
-      {s.operator && <p className="mt-0.5 text-sm text-muted">{s.operator.name}</p>}
-      {place && <p className="mt-3 text-sm leading-relaxed">{place}</p>}
+      {operator && <p className="mt-0.5 text-sm text-muted">{operator}</p>}
 
-      <div className="mt-4">
+      <div className="mt-3">
         <StatusBlock station={s} when={(iso) => formatAgo(iso)} />
       </div>
 
+      {place && <p className="mt-3 text-sm leading-relaxed">{place}</p>}
+
       <div className="mt-4 flex gap-2">
-        <a
-          href={directionsURL(s)}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-medium text-accent-fg transition-opacity duration-150 hover:opacity-90"
-        >
+        <a href={directionsURL(s)} target="_blank" rel="noreferrer" className={`${button} flex-1 bg-fg text-bg hover:bg-fg/85`}>
           <DirectionsIcon className="size-[18px]" />
           Directions
         </a>
-        <Link
-          href={`/stations/${s.slug}`}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border px-4 text-sm font-medium transition-colors duration-150 hover:bg-surface-2"
-        >
-          Details
-          <ArrowRightIcon className="size-4" />
-        </Link>
+        <ShareButton title={s.name} path={`/stations/${s.slug}`} className={`${button} border border-border hover:bg-surface-2`} />
       </div>
 
-      <h3 className="mt-6 text-sm font-semibold">Connectors</h3>
+      <h3 className="mt-6 text-sm font-semibold">Plugs</h3>
       <ConnectorList station={s} types={connectorTypes} />
 
-      {s.evidence.length > 0 && (
+      {s.evidence.length > 1 && (
         <>
           <h3 className="mt-6 text-sm font-semibold">What this is based on</h3>
           <EvidenceList station={s} />
@@ -141,6 +146,17 @@ function StationDetails({
 
       <div className="mt-6">
         <StationFacts station={s} />
+      </div>
+
+      <div className="mt-5 space-y-3 border-t border-border pt-4">
+        <SourceLinks station={s} />
+        <Link
+          href={`/stations/${s.slug}`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium underline decoration-fg/30 underline-offset-4 hover:decoration-fg"
+        >
+          Station page
+          <ArrowRightIcon className="size-4" />
+        </Link>
       </div>
     </>
   );
@@ -152,9 +168,9 @@ function PanelSkeleton() {
     <div aria-busy="true" aria-label="Loading charger" className="pr-10">
       <div className={`h-6 w-3/4 ${bar}`} />
       <div className={`mt-2 h-4 w-1/3 ${bar}`} />
+      <div className={`mt-4 h-14 w-full ${bar}`} />
       <div className={`mt-4 h-4 w-full ${bar}`} />
-      <div className={`mt-4 h-12 w-full ${bar}`} />
-      <div className={`mt-4 h-10 w-full ${bar}`} />
+      <div className={`mt-4 h-11 w-full ${bar}`} />
       <div className={`mt-6 h-28 w-full ${bar}`} />
     </div>
   );

@@ -2,12 +2,13 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchConnectorTypes, fetchOperators, fetchStations } from "@/lib/browser-api";
-import { filtersToParams, parseFilters, stationsQuery, type Filters } from "@/lib/filters";
-import type { ConnectorType, Operator, StationSummary } from "@/lib/types";
+import { fetchConnectorTypes, fetchOperators, fetchPoints } from "@/lib/browser-api";
+import { emptyFilters, filtersToParams, parseFilters, pointsQuery, type Filters } from "@/lib/filters";
+import type { ConnectorType, Operator, Point } from "@/lib/types";
 import { FilterBar, type LoadState } from "./filter-bar";
 import { Legend } from "./legend";
-import { MapCanvas } from "./map-canvas";
+import { MapCanvas, type View } from "./map-canvas";
+import { NearbyList, type Origin } from "./nearby-list";
 import { StationPanel } from "./station-panel";
 
 // Filters and the open station live in the query string so a view can be
@@ -27,33 +28,40 @@ export function MapApp() {
   const [attempt, setAttempt] = useState(0);
   // The last finished request. Its key tells whether it answers the
   // current filters; until a new one lands the old pins stay on the map.
-  const [result, setResult] = useState<{ key: string; stations: StationSummary[]; failed: boolean }>({
+  const [result, setResult] = useState<{ key: string; points: Point[]; failed: boolean }>({
     key: "",
-    stations: [],
+    points: [],
     failed: false,
   });
   const [operators, setOperators] = useState<Operator[]>([]);
   const [connectorTypes, setConnectorTypes] = useState<ConnectorType[]>([]);
+  const [view, setView] = useState<View | null>(null);
+  const [located, setLocated] = useState<{ lat: number; lon: number } | null>(null);
+  const [listOpen, setListOpen] = useState(false);
 
-  const query = stationsQuery(filters);
+  const query = pointsQuery(filters);
   const key = `${query}#${attempt}`;
   useEffect(() => {
     const ctrl = new AbortController();
-    fetchStations(parseFilters(new URLSearchParams(query)), ctrl.signal)
-      .then((stations) => setResult({ key, stations, failed: false }))
+    fetchPoints(parseFilters(new URLSearchParams(query)), ctrl.signal)
+      .then((points) => setResult({ key, points, failed: false }))
       .catch(() => {
         if (!ctrl.signal.aborted) setResult((r) => ({ ...r, key, failed: true }));
       });
     return () => ctrl.abort();
   }, [query, key]);
 
-  const state: LoadState = result.key !== key ? "loading" : result.failed ? "error" : "ready";
-  const stations = result.stations;
-
   useEffect(() => {
     fetchOperators().then(setOperators, () => {});
     fetchConnectorTypes().then(setConnectorTypes, () => {});
   }, []);
+
+  const state: LoadState = result.key !== key ? "loading" : result.failed ? "error" : "ready";
+  const points = result.points;
+  const inView = useMemo(() => {
+    if (!view) return points.length;
+    return points.filter(([, lon, lat]) => lon >= view.west && lon <= view.east && lat >= view.south && lat <= view.north).length;
+  }, [points, view]);
 
   const changeFilters = useCallback(
     (f: Filters) => writeURL(filtersToParams(f, new URLSearchParams(window.location.search))),
@@ -63,6 +71,7 @@ export function MapApp() {
     const p = new URLSearchParams(window.location.search);
     const opening = !p.has("station");
     p.set("station", slug);
+    setListOpen(false);
     writeURL(p, opening);
   }, []);
   const close = useCallback(() => {
@@ -70,32 +79,77 @@ export function MapApp() {
     p.delete("station");
     writeURL(p);
   }, []);
+  const onLocate = useCallback((lat: number, lon: number) => {
+    setLocated({ lat, lon });
+    setListOpen(true);
+  }, []);
+
+  const origin: Origin | null = located
+    ? { ...located, located: true }
+    : view
+      ? { lat: view.lat, lon: view.lon, located: false }
+      : null;
 
   return (
-    <main className="fixed inset-0 overflow-hidden bg-bg" data-panel={selected ? "open" : undefined}>
-      <MapCanvas stations={stations} selected={selected} onSelect={select} panelOpen={selected !== null} />
+    <main className="fixed inset-0 overflow-hidden bg-bg" data-panel={selected || listOpen ? "open" : undefined}>
+      <MapCanvas
+        points={points}
+        selected={selected}
+        onSelect={select}
+        onLocate={onLocate}
+        onView={setView}
+        panelOpen={selected !== null || listOpen}
+      />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 p-3 md:p-4">
         <FilterBar
           filters={filters}
           onChange={changeFilters}
           operators={operators}
-          count={stations.length}
+          total={points.length}
+          inView={inView}
           state={state}
           onRetry={() => setAttempt((n) => n + 1)}
+          onList={() => setListOpen((o) => !o)}
         />
       </div>
 
-      <div
-        className={`pointer-events-none absolute bottom-3 left-3 z-10 md:bottom-4 md:left-4 ${
-          selected ? "hidden md:block" : ""
-        }`}
-      >
+      {points.length === 0 && state !== "ready" && (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center p-6">
+          <div className="pointer-events-auto rounded-2xl border border-border bg-card px-5 py-4 text-center shadow-[0_6px_24px_-8px_rgb(15_23_42/0.25)]">
+            {state === "loading" ? (
+              <p className="text-[15px]" aria-live="polite">
+                Loading 16,000 stations…
+              </p>
+            ) : (
+              <p className="text-[15px]" role="alert">
+                Couldn’t load the stations.{" "}
+                <button type="button" onClick={() => setAttempt((n) => n + 1)} className="font-medium underline underline-offset-4">
+                  Try again
+                </button>
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className={`pointer-events-none absolute bottom-3 left-3 z-10 md:bottom-4 md:left-4 ${selected || listOpen ? "hidden md:block" : ""}`}>
         <Legend />
       </div>
 
-      {selected && (
+      {selected ? (
         <StationPanel key={selected} slug={selected} connectorTypes={connectorTypes} onClose={close} />
+      ) : (
+        listOpen &&
+        origin && (
+          <NearbyList
+            origin={origin}
+            filters={filters}
+            onPick={select}
+            onClearFilters={() => changeFilters(emptyFilters)}
+            onClose={() => setListOpen(false)}
+          />
+        )
       )}
     </main>
   );

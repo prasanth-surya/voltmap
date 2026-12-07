@@ -50,8 +50,19 @@ export type Station = {
   source_updated_at: string | null;
   status: StatusInfo;
   evidence: EvidenceItem[];
+  links: { source: string; url: string }[];
 };
+
+// A map pin, as /v1/stations/points sends it: [slug, lon, lat, state, fast].
+export type Point = [slug: string, lon: number, lat: number, state: string, fast: 0 | 1];
 
 export type ConnectorType = { code: string; name: string; current: string };
 
 export type Operator = { slug: string; name: string; stations: number };
+
+export type SourceInfo = {
+  source: string;
+  last_import: string | null;
+  records: number;
+  newest_update: string | null;
+};

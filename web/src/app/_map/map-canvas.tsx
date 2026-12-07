@@ -5,19 +5,27 @@ import type { FeatureCollection } from "geojson";
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { loadMapLibre, MAP_STYLES as STYLES } from "@/lib/maplibre";
-import { speedClass } from "@/lib/speed";
-import { displayStatus, STATUS_COLORS } from "@/lib/status";
-import type { StationSummary } from "@/lib/types";
-
-const CLUSTER = {
-  light: { fill: "#262e3d", text: "#ffffff", halo: "#ffffff" },
-  dark: { fill: "#d1d8e5", text: "#111722", halo: "#111722" },
-};
+import { pointStatus, STATUS_COLORS } from "@/lib/status";
+import type { Point } from "@/lib/types";
 
 const ATTRIBUTION =
-  'Chargers: <a href="https://beeindia.gov.in" target="_blank" rel="noreferrer">BEE</a>, © <a href="https://openchargemap.org" target="_blank" rel="noreferrer">Open Charge Map</a> contributors, ODbL';
+  'Chargers: <a href="https://beeindia.gov.in" target="_blank" rel="noreferrer">BEE</a>, © <a href="https://openchargemap.org" target="_blank" rel="noreferrer">Open Charge Map</a> and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors, ODbL';
+
+// Below this zoom every station is a dot; from it, a pin with its full status.
+const PIN_ZOOM = 9;
 
 type Theme = "light" | "dark";
+
+export type View = { west: number; south: number; east: number; north: number; lat: number; lon: number };
+
+type Props = {
+  points: Point[];
+  selected: string | null; // station slug
+  onSelect: (slug: string) => void;
+  onLocate: (lat: number, lon: number) => void;
+  onView: (view: View) => void;
+  panelOpen: boolean;
+};
 
 // Room the open panel (desktop) or sheet (mobile) takes from the map.
 function panelPadding(open: boolean) {
@@ -27,118 +35,135 @@ function panelPadding(open: boolean) {
     : { top: 0, bottom: Math.round(window.innerHeight * 0.5), left: 0, right: 0 };
 }
 
-type Props = {
-  stations: StationSummary[];
-  selected: string | null; // station slug
-  onSelect: (slug: string) => void;
-  panelOpen: boolean;
-};
-
-function toGeoJSON(stations: StationSummary[]): FeatureCollection {
+function toGeoJSON(points: Point[]): FeatureCollection {
   return {
     type: "FeatureCollection",
-    features: stations.map((s) => ({
+    features: points.map(([slug, lon, lat, state, fast]) => ({
       type: "Feature",
-      geometry: { type: "Point", coordinates: [s.lon, s.lat] },
-      properties: {
-        slug: s.slug,
-        name: s.name,
-        fast: speedClass(s) === "fast",
-        display: displayStatus(s.status, s.last_known),
-      },
+      geometry: { type: "Point", coordinates: [lon, lat] },
+      properties: { slug, state: pointStatus(state), fast: fast === 1 },
     })),
   };
 }
 
+// An × drawn once and tinted per pin, so "not working" never relies on
+// red alone.
+function crossImage(): ImageData {
+  const size = 40;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(11, 11);
+  ctx.lineTo(29, 29);
+  ctx.moveTo(29, 11);
+  ctx.lineTo(11, 29);
+  ctx.stroke();
+  return ctx.getImageData(0, 0, size, size);
+}
+
+// The basemap in English, without lines for disputed borders.
+function localise(map: MapLibreMap) {
+  for (const layer of map.getStyle().layers ?? []) {
+    if (layer.type === "symbol" && JSON.stringify(layer.layout?.["text-field"] ?? "").includes("name:nonlatin")) {
+      map.setLayoutProperty(layer.id, "text-field", ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]]);
+    }
+    if ("source-layer" in layer && layer["source-layer"] === "boundary") {
+      const notDisputed = ["!=", ["get", "disputed"], 1];
+      map.setFilter(layer.id, (layer.filter ? ["all", layer.filter, notDisputed] : notDisputed) as never);
+    }
+  }
+}
+
 function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, selected: string | null) {
   const c = STATUS_COLORS[theme];
-  const k = CLUSTER[theme];
-  map.addSource("stations", {
-    type: "geojson",
-    data,
-    cluster: true,
-    clusterMaxZoom: 10,
-    clusterRadius: 42,
-  });
+  if (!map.hasImage("cross")) map.addImage("cross", crossImage(), { sdf: true, pixelRatio: 2 });
+  map.addSource("stations", { type: "geojson", data });
+
+  const state = ["get", "state"];
+  const order = ["match", state, "working", 3, "broken", 2, "last_broken", 1, 0];
+
   map.addLayer({
-    id: "clusters",
+    id: "station-dots",
     type: "circle",
     source: "stations",
-    filter: ["has", "point_count"],
+    maxzoom: PIN_ZOOM,
+    layout: { "circle-sort-key": order as never },
     paint: {
-      "circle-color": k.fill,
-      "circle-radius": ["step", ["get", "point_count"], 13, 25, 16, 100, 20, 400, 25],
-      "circle-stroke-width": 2,
-      "circle-stroke-color": k.halo,
-      "circle-stroke-opacity": 0.85,
-    },
-  });
-  map.addLayer({
-    id: "cluster-count",
-    type: "symbol",
-    source: "stations",
-    filter: ["has", "point_count"],
-    layout: {
-      "text-field": ["get", "point_count_abbreviated"],
-      "text-font": ["Noto Sans Bold"],
-      "text-size": 12,
-      "text-allow-overlap": true,
-    },
-    paint: { "text-color": k.text },
-  });
-  // Colour says whether it works: filled when the evidence is recent, a
-  // ring when it is old or missing. Size says speed: 50 kW and up is larger.
-  map.addLayer({
-    id: "station-points",
-    type: "circle",
-    source: "stations",
-    filter: ["!", ["has", "point_count"]],
-    layout: {
-      "circle-sort-key": ["match", ["get", "display"], "working", 4, "broken", 3, "last_broken", 2, "listed", 1, 0],
-    },
-    paint: {
-      "circle-color": ["match", ["get", "display"], "working", c.ok, "broken", c.bad, c.ring],
-      "circle-stroke-color": [
-        "match",
-        ["get", "display"],
-        ["working", "broken"], c.halo,
-        "listed", c.ok,
-        "last_broken", c.bad,
-        c.grey,
-      ],
-      "circle-stroke-width": ["match", ["get", "display"], ["working", "broken"], 1.5, 2.25],
+      "circle-color": ["match", state, "working", c.ok, ["broken", "last_broken"], c.bad, c.grey] as never,
+      "circle-opacity": ["match", state, "unconfirmed", 0.5, 1] as never,
       "circle-radius": [
         "interpolate", ["linear"], ["zoom"],
-        5, ["case", ["get", "fast"], 5.5, 4],
-        10, ["case", ["get", "fast"], 7.5, 5.5],
-        15, ["case", ["get", "fast"], 11, 8],
-      ],
+        4, ["match", state, "working", 2.6, ["broken", "last_broken"], 2.2, 1.4],
+        8.99, ["match", state, "working", 4.2, ["broken", "last_broken"], 3.4, 2.4],
+      ] as never,
+      "circle-stroke-width": ["match", state, "unconfirmed", 0, 0.75] as never,
+      "circle-stroke-color": c.halo,
     },
   });
+
+  const fast = ["get", "fast"];
+  map.addLayer({
+    id: "station-pins",
+    type: "circle",
+    source: "stations",
+    minzoom: PIN_ZOOM,
+    layout: { "circle-sort-key": order as never },
+    paint: {
+      "circle-color": ["match", state, "working", c.ok, "broken", c.bad, c.ring] as never,
+      "circle-stroke-color": ["match", state, ["working", "broken"], c.halo, "last_broken", c.bad, c.grey] as never,
+      "circle-stroke-width": ["match", state, ["working", "broken"], 1.5, 2] as never,
+      "circle-radius": [
+        "interpolate", ["linear"], ["zoom"],
+        PIN_ZOOM, ["case", fast, 7.8, 4.6],
+        12, ["case", fast, 9.9, 5.8],
+        15, ["case", fast, 12, 7],
+      ] as never,
+    },
+  });
+
+  map.addLayer({
+    id: "station-crosses",
+    type: "symbol",
+    source: "stations",
+    minzoom: PIN_ZOOM,
+    filter: ["in", state, ["literal", ["broken", "last_broken"]]] as never,
+    layout: {
+      "icon-image": "cross",
+      "icon-size": ["interpolate", ["linear"], ["zoom"], PIN_ZOOM, ["case", fast, 0.7, 0.42], 15, ["case", fast, 1.05, 0.62]] as never,
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+    },
+    paint: { "icon-color": ["match", state, "broken", c.halo, c.bad] as never },
+  });
+
   map.addLayer({
     id: "station-selected",
     type: "circle",
     source: "stations",
     filter: ["==", ["get", "slug"], selected ?? ""],
     paint: {
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 10, 10, 12, 15, 16],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 9, 10, 12, 15, 17],
       "circle-color": "transparent",
       "circle-stroke-width": 3,
-      "circle-stroke-color": k.fill,
+      "circle-stroke-color": theme === "dark" ? "#e6e8eb" : "#1b1f27",
     },
   });
 }
 
-export function MapCanvas({ stations, selected, onSelect, panelOpen }: Props) {
+export function MapCanvas({ points, selected, onSelect, onLocate, onView, panelOpen }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
   const focused = useRef<string | null>(null); // the station last centred
 
   // Latest values for handlers registered once.
-  const latest = useRef({ stations, selected, onSelect });
+  const latest = useRef({ points, selected, onSelect, onLocate, onView });
   useEffect(() => {
-    latest.current = { stations, selected, onSelect };
+    latest.current = { points, selected, onSelect, onLocate, onView };
   });
 
   useEffect(() => {
@@ -158,18 +183,18 @@ export function MapCanvas({ stations, selected, onSelect, panelOpen }: Props) {
         minZoom: 3.5,
         hash: true,
         attributionControl: { compact: true, customAttribution: ATTRIBUTION },
-        cooperativeGestures: false,
       });
       map = m;
       mapRef.current = m;
-      m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
-      m.addControl(
-        new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }),
-        "bottom-right",
-      );
 
-      // style.load fires for the first style and after every theme switch,
-      // which drops custom layers.
+      // Pinch zooms on a phone; buttons are for a mouse.
+      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+        m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+      }
+      const locate = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } });
+      locate.on("geolocate", (e) => latest.current.onLocate(e.coords.latitude, e.coords.longitude));
+      m.addControl(locate, "bottom-right");
+
       // The compact attribution opens on load; on a phone it would sit over
       // the key, so start it closed there. The (i) button still opens it.
       m.once("load", () => {
@@ -178,28 +203,41 @@ export function MapCanvas({ stations, selected, onSelect, panelOpen }: Props) {
         }
       });
 
+      // style.load fires for the first style and after every theme switch,
+      // which drops custom layers.
       m.on("style.load", () => {
-        addLayers(m, theme, toGeoJSON(latest.current.stations), latest.current.selected);
+        localise(m);
+        addLayers(m, theme, toGeoJSON(latest.current.points), latest.current.selected);
         setReady(true);
       });
 
-      m.on("click", "clusters", async (e: MapLayerMouseEvent) => {
+      const report = () => {
+        const b = m.getBounds();
+        const c = m.getCenter();
+        latest.current.onView({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth(), lat: c.lat, lon: c.lng });
+      };
+      m.on("load", report);
+      m.on("moveend", report);
+
+      m.on("click", "station-dots", (e: MapLayerMouseEvent) => {
         const f = e.features?.[0];
-        const src = m.getSource<GeoJSONSource>("stations");
-        if (!f || !src || f.geometry.type !== "Point") return;
-        const zoom = await src.getClusterExpansionZoom(f.properties.cluster_id as number);
-        m.easeTo({ center: f.geometry.coordinates as [number, number], zoom: Math.min(zoom, 14) });
+        if (!f || f.geometry.type !== "Point") return;
+        m.easeTo({ center: f.geometry.coordinates as [number, number], zoom: 11 });
       });
-      m.on("click", "station-points", (e: MapLayerMouseEvent) => {
+      m.on("click", "station-pins", (e: MapLayerMouseEvent) => {
         const f = e.features?.[0];
         if (!f || f.geometry.type !== "Point") return;
         const slug = f.properties.slug as string;
-        const center = f.geometry.coordinates as [number, number];
         focused.current = slug;
-        m.easeTo({ center, zoom: Math.max(m.getZoom(), 11), padding: panelPadding(true), duration: 400 });
+        m.easeTo({
+          center: f.geometry.coordinates as [number, number],
+          zoom: Math.max(m.getZoom(), 13),
+          padding: panelPadding(true),
+          duration: 400,
+        });
         latest.current.onSelect(slug);
       });
-      for (const layer of ["clusters", "station-points"]) {
+      for (const layer of ["station-dots", "station-pins"]) {
         m.on("mouseenter", layer, () => (m.getCanvas().style.cursor = "pointer"));
         m.on("mouseleave", layer, () => (m.getCanvas().style.cursor = ""));
       }
@@ -222,23 +260,24 @@ export function MapCanvas({ stations, selected, onSelect, panelOpen }: Props) {
 
   useEffect(() => {
     if (!ready) return;
-    mapRef.current?.getSource<GeoJSONSource>("stations")?.setData(toGeoJSON(stations));
-  }, [stations, ready]);
+    mapRef.current?.getSource<GeoJSONSource>("stations")?.setData(toGeoJSON(points));
+  }, [points, ready]);
 
   useEffect(() => {
     if (!ready) return;
     mapRef.current?.setFilter("station-selected", ["==", ["get", "slug"], selected ?? ""]);
   }, [selected, ready]);
 
-  // A station opened from a link: centre it once its pin has loaded.
+  // A station opened from a link or the list: centre it once its pin has
+  // loaded.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready || !selected || focused.current === selected) return;
-    const s = stations.find((st) => st.slug === selected);
-    if (!s) return;
+    const p = points.find((pt) => pt[0] === selected);
+    if (!p) return;
     focused.current = selected;
-    map.jumpTo({ center: [s.lon, s.lat], zoom: Math.max(map.getZoom(), 13), padding: panelPadding(true) });
-  }, [selected, stations, ready]);
+    map.easeTo({ center: [p[1], p[2]], zoom: Math.max(map.getZoom(), 13), padding: panelPadding(true), duration: 500 });
+  }, [selected, points, ready]);
 
   // Give the map back its full area when the panel closes.
   useEffect(() => {

@@ -40,13 +40,31 @@ export function filtersToParams(f: Filters, current: URLSearchParams): URLSearch
   return p;
 }
 
-export function stationsQuery(f: Filters, cursor?: string): string {
-  const p = new URLSearchParams({ bbox: INDIA_BBOX, limit: "5000" });
+function setFilters(p: URLSearchParams, f: Filters) {
   if (f.types.length) p.set("types", f.types.join(","));
   if (f.minKw) p.set("min_kw", String(f.minKw));
   if (f.operator) p.set("operator", f.operator);
   if (f.working) p.set("status", WORKING);
+}
+
+export function stationsQuery(f: Filters, cursor?: string): string {
+  const p = new URLSearchParams({ bbox: INDIA_BBOX, limit: "5000" });
+  setFilters(p, f);
   if (cursor) p.set("cursor", cursor);
+  return p.toString();
+}
+
+// pointsQuery asks for map pins for the whole country.
+export function pointsQuery(f: Filters): string {
+  const p = new URLSearchParams({ bbox: INDIA_BBOX });
+  setFilters(p, f);
+  return p.toString();
+}
+
+// nearQuery asks for the nearest matching stations within 100 km.
+export function nearQuery(f: Filters, lat: number, lon: number): string {
+  const p = new URLSearchParams({ lat: String(lat), lon: String(lon), radius_km: "100", limit: "20" });
+  setFilters(p, f);
   return p.toString();
 }
 

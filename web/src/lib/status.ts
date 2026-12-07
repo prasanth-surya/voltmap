@@ -1,22 +1,26 @@
-import { formatSource } from "./format";
+import { formatDate, formatSource } from "./format";
 
-// What a driver sees, from the engine's summary and the newest evidence.
-export type DisplayStatus = "working" | "listed" | "broken" | "last_broken" | "none";
+// What a driver sees. Only recent confirmations count as working; a
+// listing, however official, is "not confirmed".
+export type DisplayStatus = "working" | "unconfirmed" | "broken" | "last_broken";
 
 export const DISPLAY_STATUSES: { state: DisplayStatus; label: string }[] = [
   { state: "working", label: "Working" },
-  { state: "listed", label: "Listed as working" },
+  { state: "unconfirmed", label: "Not confirmed" },
   { state: "broken", label: "Not working" },
   { state: "last_broken", label: "Last reported not working" },
-  { state: "none", label: "No information" },
 ];
 
 export function displayStatus(summary: string, lastKnown: string | null | undefined): DisplayStatus {
   if (summary === "likely_working") return "working";
   if (summary === "likely_broken") return "broken";
-  if (lastKnown === "working") return "listed";
   if (lastKnown === "broken") return "last_broken";
-  return "none";
+  return "unconfirmed";
+}
+
+// pointStatus reads the one-letter state the map points endpoint sends.
+export function pointStatus(code: string): DisplayStatus {
+  return ({ w: "working", b: "broken", l: "last_broken" } as const)[code as "w" | "b" | "l"] ?? "unconfirmed";
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -31,12 +35,6 @@ export function formatAgo(iso: string, now: Date = new Date()): string {
   return years === 1 ? "1 year ago" : `${years} years ago`;
 }
 
-// "on Open Charge Map", "on the BEE list".
-function onSource(source: string | null): string {
-  if (!source) return "";
-  return source === "bee" ? " on the BEE list" : ` on ${formatSource(source)}`;
-}
-
 export type StatusInfo = {
   summary: string;
   confidence: number;
@@ -45,44 +43,58 @@ export type StatusInfo = {
   last_source: string | null;
 };
 
-// statusHeadline says what is known and how fresh it is. when formats the
-// date: relative ("12 days ago") in the live panel, a plain date on the
-// server-rendered page, which may be cached.
+export type EvidenceItem = { source: string; kind: string; status: string; note?: string; observed_at: string };
+
+// statusHeadline says what is known and how fresh it is, from the status
+// and the newest piece of evidence. when formats dates: relative ("12 days
+// ago") in the live panel, a plain date on the server-rendered page.
 export function statusHeadline(
   s: StatusInfo,
+  newest: EvidenceItem | undefined,
   when: (iso: string) => string,
 ): { state: DisplayStatus; title: string; detail: string } {
   const state = displayStatus(s.summary, s.last_known);
   const title = DISPLAY_STATUSES.find((d) => d.state === state)!.label;
-  const at = s.last_signal_at ? when(s.last_signal_at) : "";
-  const where = onSource(s.last_source);
+  if (!newest) return { state, title, detail: "No source says whether it works." };
+
+  const at = when(newest.observed_at);
+  const on = `on ${formatSource(newest.source)}`;
   switch (state) {
     case "working":
-      return { state, title, detail: `Confirmed ${at}${where}.` };
+      return { state, title, detail: `Confirmed ${at} ${on}.` };
     case "broken":
-      return { state, title, detail: `Reported ${at}${where}.` };
-    case "listed":
-      return { state, title, detail: `Last confirmed ${at}${where}. Nothing newer.` };
+      return { state, title, detail: `Reported not working ${at} ${on}.` };
     case "last_broken":
-      return { state, title, detail: `Reported ${at}${where}. Nothing newer.` };
-    default:
-      return { state, title, detail: "No source says whether it works." };
+      return { state, title, detail: `Reported not working ${at} ${on}. No report since.` };
   }
+  if (newest.kind !== "listing") {
+    return { state, title, detail: `Last confirmed ${at} ${on}. Nothing since.` };
+  }
+  if (newest.source === "bee") {
+    return {
+      state,
+      title,
+      detail: `On the government BEE list dated ${formatDate(newest.observed_at)}. Nobody has confirmed it since.`,
+    };
+  }
+  return { state, title, detail: `Mapped ${at} ${on}. Nobody has confirmed it since.` };
 }
-
-export type EvidenceItem = { source: string; kind: string; status: string; note?: string; observed_at: string };
 
 export function evidenceLine(e: EvidenceItem): string {
   const src = formatSource(e.source);
-  if (e.kind === "checkin") return `Driver on ${src}: ${e.note ?? (e.status === "working" ? "charged" : "could not charge")}`;
-  if (e.note) return `${src}: ${e.note}`;
-  if (e.kind === "listing") return e.source === "bee" ? "Listed on the BEE list" : `Listed on ${src}`;
-  return e.status === "working" ? `${src} confirmed it working` : `${src} marked it not working`;
+  if (e.kind === "checkin") {
+    const what = e.note ?? (e.status === "working" ? "Charged" : "Could not charge");
+    return `Driver on ${src}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`;
+  }
+  if (e.kind === "listing") return e.source === "bee" ? "On the government BEE list" : `Mapped on ${src}`;
+  if (e.note) return `${e.note} on ${src}`;
+  return e.status === "working" ? `Marked working on ${src}` : `Marked not working on ${src}`;
 }
 
 // Map colours. MapLibre needs hex, so these are the --ok and --bad tokens
-// converted; ring fill is the page ground, so hollow pins read as rings.
+// converted. Ring is the page ground, so hollow pins read as rings; grey
+// keeps 3:1 against the basemap.
 export const STATUS_COLORS = {
-  light: { ok: "#2e9e52", bad: "#de3b3d", grey: "#9c9fa1", ring: "#f9fafb", halo: "#ffffff" },
-  dark: { ok: "#51c672", bad: "#fa6863", grey: "#6d7277", ring: "#0d1013", halo: "#0d1013" },
+  light: { ok: "#2e9e52", bad: "#de3b3d", grey: "#7c8187", ring: "#f9fafb", halo: "#ffffff" },
+  dark: { ok: "#51c672", bad: "#fa6863", grey: "#8a9096", ring: "#0d1013", halo: "#0d1013" },
 };

@@ -9,8 +9,9 @@
   --ok: oklch(0.62 0.15 150);
   --warn: oklch(0.7 0.15 70);
   --bad: oklch(0.6 0.2 25);
-  --accent: oklch(0.45 0.19 266);
-  --accent-fg: oklch(0.99 0 0);
+  --accent: oklch(0.22 0.01 250);
+  --accent-fg: oklch(0.985 0.002 250);
+  --status-grey: #7c8187;
   --surface-2: oklch(0.965 0.004 250);
 }
 
@@ -24,8 +25,9 @@
     --ok: oklch(0.74 0.16 150);
     --warn: oklch(0.8 0.15 75);
     --bad: oklch(0.7 0.18 25);
-    --accent: oklch(0.78 0.12 266);
-    --accent-fg: oklch(0.17 0.02 266);
+    --accent: oklch(0.95 0.005 250);
+    --accent-fg: oklch(0.17 0.008 250);
+    --status-grey: #8a9096;
     --surface-2: oklch(0.25 0.01 250);
   }
 }
@@ -42,7 +44,8 @@
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
   --color-surface-2: var(--surface-2);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-status-grey: var(--status-grey);
+  --font-sans: var(--font-anek), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {

@@ -1,5 +1,5 @@
-import { stationsQuery, type Filters } from "./filters";
-import type { ConnectorType, Operator, Station, StationSummary } from "./types";
+import { nearQuery, pointsQuery, type Filters } from "./filters";
+import type { ConnectorType, Operator, Point, Station, StationSummary } from "./types";
 
 // The browser reaches the API under /api: Caddy in production, a Next
 // rewrite in development.
@@ -11,20 +11,14 @@ async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-// fetchStations loads every active station in India that matches the
-// filters, following cursors until the last page.
-export async function fetchStations(f: Filters, signal?: AbortSignal): Promise<StationSummary[]> {
-  const all: StationSummary[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await getJSON<{ stations: StationSummary[]; next_cursor: string | null }>(
-      `/stations?${stationsQuery(f, cursor)}`,
-      signal,
-    );
-    all.push(...page.stations);
-    cursor = page.next_cursor ?? undefined;
-  } while (cursor);
-  return all;
+// fetchPoints loads a pin for every matching station in India.
+export async function fetchPoints(f: Filters, signal?: AbortSignal): Promise<Point[]> {
+  return (await getJSON<{ points: Point[] }>(`/stations/points?${pointsQuery(f)}`, signal)).points;
+}
+
+// fetchNear lists the nearest matching stations to a point.
+export async function fetchNear(f: Filters, lat: number, lon: number, signal?: AbortSignal): Promise<StationSummary[]> {
+  return (await getJSON<{ stations: StationSummary[] }>(`/stations/near?${nearQuery(f, lat, lon)}`, signal)).stations;
 }
 
 export function fetchStation(idOrSlug: string, signal?: AbortSignal): Promise<Station> {
