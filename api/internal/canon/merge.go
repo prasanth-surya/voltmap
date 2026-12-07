@@ -229,12 +229,17 @@ func newerFirst(a, b *time.Time) int {
 }
 
 // DisplayName is the station's name, or for listings without one (BEE
-// rows, many OSM nodes) the operator and town: "BPCL, Agnampudi".
-func (m Merged) DisplayName() string {
+// rows, many OSM nodes) the operator and town: "Kazam, Bengaluru".
+// operatorName is the known operator's own name, used over the source's
+// spelling ("KAZAM") when the operator resolved.
+func (m Merged) DisplayName(operatorName string) string {
 	if m.Name != "" {
 		return m.Name
 	}
-	base := m.OperatorText
+	base := operatorName
+	if base == "" {
+		base = m.OperatorText
+	}
 	if base == "" {
 		base = "EV charging station"
 	}

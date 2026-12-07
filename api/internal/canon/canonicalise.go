@@ -55,16 +55,18 @@ type canonicaliser struct {
 	aliases     map[string]string // alias to operator slug
 	operatorIDs map[string]string // operator slug to id
 	hosts       map[string]bool   // slugs of site owners, see Operator.Host
+	names       map[string]string // operator slug to its own name
 }
 
 func newCanonicaliser(ctx context.Context, db *pgxpool.Pool) (*canonicaliser, error) {
-	c := &canonicaliser{aliases: map[string]string{}, operatorIDs: map[string]string{}, hosts: map[string]bool{}}
+	c := &canonicaliser{aliases: map[string]string{}, operatorIDs: map[string]string{}, hosts: map[string]bool{}, names: map[string]string{}}
 	ops, err := LoadOperators()
 	if err != nil {
 		return nil, err
 	}
 	for _, o := range ops {
 		c.hosts[o.Slug] = o.Host
+		c.names[o.Slug] = o.Name
 	}
 	rows, err := db.Query(ctx, `
 		SELECT o.slug, o.id::text, coalesce(a.alias, '')
@@ -239,7 +241,7 @@ func (c *canonicaliser) matchOperator(slug string) string {
 
 func (c *canonicaliser) create(ctx context.Context, tx pgx.Tx, s sources.RawStation) (string, error) {
 	m := Merge([]sources.RawStation{s}, c.aliases)
-	name := m.DisplayName()
+	name := m.DisplayName(c.names[m.OperatorSlug])
 	// The slug adds the city itself, so it is built from the bare name.
 	slugName := m.Name
 	if slugName == "" {
@@ -274,7 +276,7 @@ func (c *canonicaliser) rebuild(ctx context.Context, tx pgx.Tx, stationID string
 		return err
 	}
 	m := Merge(recs, c.aliases)
-	name := m.DisplayName()
+	name := m.DisplayName(c.names[m.OperatorSlug])
 
 	var operatorID *string
 	if id, ok := c.operatorIDs[m.OperatorSlug]; ok {
