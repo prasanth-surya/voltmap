@@ -13,9 +13,9 @@ const (
 	Broken  = "broken"
 )
 
-// Signal kinds, from strongest and fastest-fading to weakest and slowest.
+// Signal kinds, from the most direct evidence to the least.
 const (
-	KindReport   = "report"   // a driver at the station, later phase
+	KindReport   = "report"   // a driver at the station, through Voltmap
 	KindCheckin  = "checkin"  // a driver's check-in on a source, e.g. OCM "charged successfully"
 	KindVerified = "verified" // a source confirmed the station's state on a date
 	KindListing  = "listing"  // a source lists the station, e.g. BEE's official list
@@ -29,16 +29,21 @@ const (
 )
 
 // Each kind's starting weight and how fast it fades (the time constant of
-// an exponential decay). Source evidence is slow, so it fades over months;
-// a driver report fades over hours.
+// an exponential decay).
+//
+// Reports are anonymous, so one is worth 0.36 confidence on its own, under
+// the 0.4 a summary needs; two from different devices are worth 0.72 and
+// stay above 0.4 for about twelve days. A listing weighs nothing: being on
+// a list, or a mapper editing a node, says nothing about whether the
+// charger works. It still counts as the newest evidence when it is.
 var kinds = map[string]struct {
 	weight float64
 	tau    time.Duration
 }{
-	KindReport:   {1.0, 6 * time.Hour},
+	KindReport:   {0.18, 21 * day},
 	KindCheckin:  {0.6, 60 * day},
 	KindVerified: {0.5, 120 * day},
-	KindListing:  {0.15, 240 * day}, // at most 0.3 confidence alone: never a confirmation
+	KindListing:  {0, 240 * day},
 }
 
 const (
