@@ -27,10 +27,10 @@ test:
 seed:
 	cd api && go run ./cmd/seed
 
-# make import SRC=ocm [FULL=1]
+# make import SRC=ocm|osm [FULL=1], or SRC=bee FILE=/path/to/stations.json
 SRC ?= ocm
 import:
-	cd api && go run ./cmd/import -source $(SRC) $(if $(FULL),-full)
+	cd api && go run ./cmd/import -source $(SRC) $(if $(FULL),-full) $(if $(FILE),-file $(abspath $(FILE)))
 
 rebuild:
 	cd api && go run ./cmd/import -rebuild

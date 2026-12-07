@@ -3,6 +3,7 @@
 //
 //	import -source ocm          changes since the last good run
 //	import -source ocm -full    everything
+//	import -source bee -file stations.json
 //	import -rebuild             rebuild every station, after changing merge rules
 package main
 
@@ -22,6 +23,7 @@ import (
 	"github.com/prasanth-surya/voltmap/api/internal/config"
 	"github.com/prasanth-surya/voltmap/api/internal/importer"
 	"github.com/prasanth-surya/voltmap/api/internal/sources"
+	"github.com/prasanth-surya/voltmap/api/internal/sources/bee"
 	"github.com/prasanth-surya/voltmap/api/internal/sources/ocm"
 	"github.com/prasanth-surya/voltmap/api/internal/sources/osm"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
@@ -35,7 +37,9 @@ func main() {
 }
 
 func run() error {
-	name := flag.String("source", "", "source to import: ocm or osm")
+	name := flag.String("source", "", "source to import: ocm, osm or bee")
+	file := flag.String("file", "", "bee: the mirror's backend/data/stations.json")
+	snapshot := flag.String("snapshot", "2025-10-26", "bee: the date BEE's list runs to")
 	full := flag.Bool("full", false, "fetch everything, not just changes since the last run")
 	rebuild := flag.Bool("rebuild", false, "rebuild every station from its source records")
 	flag.Parse()
@@ -56,7 +60,7 @@ func run() error {
 	defer pool.Close()
 
 	if *name != "" {
-		src, err := newSource(*name, cfg)
+		src, err := newSource(*name, *file, *snapshot, cfg)
 		if err != nil {
 			return err
 		}
@@ -104,7 +108,7 @@ func importSource(ctx context.Context, pool *pgxpool.Pool, src sources.Source, f
 	return nil
 }
 
-func newSource(name string, cfg config.Config) (sources.Source, error) {
+func newSource(name, file, snapshot string, cfg config.Config) (sources.Source, error) {
 	switch name {
 	case "ocm":
 		if cfg.OCMAPIKey == "" {
@@ -113,6 +117,15 @@ func newSource(name string, cfg config.Config) (sources.Source, error) {
 		return ocm.New(cfg.OCMAPIKey), nil
 	case "osm":
 		return osm.New(cfg.OverpassURL, cfg.OverpassUserAgent), nil
+	case "bee":
+		if file == "" {
+			return nil, errors.New("-file is required for -source bee")
+		}
+		day, err := time.Parse(time.DateOnly, snapshot)
+		if err != nil {
+			return nil, fmt.Errorf("-snapshot: %w", err)
+		}
+		return bee.New(file, day), nil
 	}
 	return nil, fmt.Errorf("unknown source %q", name)
 }

@@ -1,0 +1,415 @@
+[
+ {
+  "id": "evs_ab43cebc2f",
+  "operator": "Tata Power",
+  "ownership": "private",
+  "state": "Andaman and Nicobar Islands",
+  "state_code": "AN",
+  "district": "South Andamans",
+  "city": "Port Blair",
+  "address": "Gennext Motors , Pahargaon, Ground Floor New, Pahargaon, Port Blair, Andaman And Nicobar Islands 744103",
+  "latitude": 11.630305,
+  "longitude": 92.724835,
+  "location_quality": "ok",
+  "mixed_admin": false,
+  "chargers": [
+   {
+    "type_raw": "CCS-II",
+    "standards": [
+     "CCS2"
+    ],
+    "lev_variant": null,
+    "charger_kw": 25,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "CCS2",
+      "kw": 25
+     }
+    ],
+    "count": 1
+   }
+  ],
+  "total_chargers": 1,
+  "total_connectors": 1,
+  "max_power_kw": 25,
+  "max_kw_by_standard": {
+   "CCS2": 25
+  },
+  "standards": [
+   "CCS2"
+  ],
+  "currents": [
+   "DC"
+  ],
+  "vehicle_classes": [
+   "car"
+  ],
+  "source": {
+   "page_first": 1,
+   "page_last": 1,
+   "row_count": 1
+  }
+ },
+ {
+  "id": "evs_e5f9f07c3b",
+  "operator": "BPCL",
+  "ownership": "govt",
+  "state": "Andhra Pradesh",
+  "state_code": "AP",
+  "district": "VISAKHAPATNAM",
+  "city": "AGNAMPUDI",
+  "address": "AGANAMPUDI, NEAR TOLL GATE, NH-5, , City=AGNAMPUDI, District=VISAKHAPATNAM, State=Andhra Pradesh",
+  "latitude": 17.688045,
+  "longitude": 83.141662,
+  "location_quality": "ok",
+  "mixed_admin": false,
+  "chargers": [
+   {
+    "type_raw": "Type II",
+    "standards": [
+     "TYPE2_AC"
+    ],
+    "lev_variant": null,
+    "charger_kw": 7,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "TYPE2_AC",
+      "kw": 7
+     }
+    ],
+    "count": 1
+   },
+   {
+    "type_raw": "CCS",
+    "standards": [
+     "CCS2"
+    ],
+    "lev_variant": null,
+    "charger_kw": 60,
+    "connectors_per_charger": 2,
+    "guns": [
+     {
+      "standard": "CCS2",
+      "kw": 60
+     },
+     {
+      "standard": "CCS2",
+      "kw": 60
+     }
+    ],
+    "count": 1
+   }
+  ],
+  "total_chargers": 2,
+  "total_connectors": 3,
+  "max_power_kw": 60,
+  "max_kw_by_standard": {
+   "CCS2": 60,
+   "TYPE2_AC": 7
+  },
+  "standards": [
+   "CCS2",
+   "TYPE2_AC"
+  ],
+  "currents": [
+   "AC",
+   "DC"
+  ],
+  "vehicle_classes": [
+   "car",
+   "two_three_wheeler"
+  ],
+  "source": {
+   "page_first": 14,
+   "page_last": 14,
+   "row_count": 2
+  }
+ },
+ {
+  "id": "evs_fb5f7606bd",
+  "operator": "IOCL",
+  "ownership": "govt",
+  "state": "Andaman and Nicobar Islands",
+  "state_code": "AN",
+  "district": "South Andamans",
+  "city": "South Andaman",
+  "address": "Marina Refueling Station Vill-Austinabad Po-Brijgunj Tehsil-Port Blair Dist. South Anda",
+  "latitude": 11.63741,
+  "longitude": 92.73516,
+  "location_quality": "ok",
+  "mixed_admin": false,
+  "chargers": [
+   {
+    "type_raw": "LEV AC Charge point",
+    "standards": [
+     "LEV_AC"
+    ],
+    "lev_variant": null,
+    "charger_kw": 3.3,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "LEV_AC",
+      "kw": 3.3
+     }
+    ],
+    "count": 1
+   }
+  ],
+  "total_chargers": 1,
+  "total_connectors": 1,
+  "max_power_kw": 3.3,
+  "max_kw_by_standard": {
+   "LEV_AC": 3.3
+  },
+  "standards": [
+   "LEV_AC"
+  ],
+  "currents": [
+   "AC"
+  ],
+  "vehicle_classes": [
+   "two_three_wheeler"
+  ],
+  "source": {
+   "page_first": 1,
+   "page_last": 1,
+   "row_count": 1
+  }
+ },
+ {
+  "id": "evs_ac5347d9b5",
+  "operator": "IOCL",
+  "ownership": "govt",
+  "state": "Bihar",
+  "state_code": "BR",
+  "district": "Nawada",
+  "city": "Nawada",
+  "address": "Indian Oil Retail Outlet At-Makhar Anchal- Akbarpur Dist-Nawada",
+  "latitude": 24.796778,
+  "longitude": 24.796778,
+  "location_quality": "suspect",
+  "mixed_admin": false,
+  "chargers": [
+   {
+    "type_raw": "Type-II AC",
+    "standards": [
+     "TYPE2_AC"
+    ],
+    "lev_variant": null,
+    "charger_kw": 7.4,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "TYPE2_AC",
+      "kw": 7.4
+     }
+    ],
+    "count": 1
+   }
+  ],
+  "total_chargers": 1,
+  "total_connectors": 1,
+  "max_power_kw": 7.4,
+  "max_kw_by_standard": {
+   "TYPE2_AC": 7.4
+  },
+  "standards": [
+   "TYPE2_AC"
+  ],
+  "currents": [
+   "AC"
+  ],
+  "vehicle_classes": [
+   "car",
+   "two_three_wheeler"
+  ],
+  "source": {
+   "page_first": 42,
+   "page_last": 42,
+   "row_count": 1
+  }
+ },
+ {
+  "id": "evs_0d6210ad74",
+  "operator": "Reliance BP",
+  "ownership": "private",
+  "state": "Delhi",
+  "state_code": "DL",
+  "district": "South west Delhi",
+  "city": "Delhi",
+  "address": "M/S. Tirupati Buildings & Offices (P) Ltd, Sec-10 Dwarka City Centre, New Delhi 110075",
+  "latitude": 28.57878,
+  "longitude": 77.05572,
+  "location_quality": "ok",
+  "mixed_admin": false,
+  "chargers": [
+   {
+    "type_raw": "CCS-II",
+    "standards": [
+     "CCS2"
+    ],
+    "lev_variant": null,
+    "charger_kw": 60,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "CCS2",
+      "kw": 60
+     }
+    ],
+    "count": 18
+   },
+   {
+    "type_raw": "LEV AC Charge point",
+    "standards": [
+     "LEV_AC"
+    ],
+    "lev_variant": null,
+    "charger_kw": 3.3,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "LEV_AC",
+      "kw": 3.3
+     }
+    ],
+    "count": 84
+   },
+   {
+    "type_raw": "Type-II AC",
+    "standards": [
+     "TYPE2_AC"
+    ],
+    "lev_variant": null,
+    "charger_kw": 7.5,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "TYPE2_AC",
+      "kw": 7.5
+     }
+    ],
+    "count": 1
+   },
+   {
+    "type_raw": "Bharat DC-001",
+    "standards": [
+     "BHARAT_DC001"
+    ],
+    "lev_variant": null,
+    "charger_kw": 30,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "BHARAT_DC001",
+      "kw": 30
+     }
+    ],
+    "count": 30
+   }
+  ],
+  "total_chargers": 133,
+  "total_connectors": 133,
+  "max_power_kw": 60,
+  "max_kw_by_standard": {
+   "BHARAT_DC001": 30,
+   "CCS2": 60,
+   "LEV_AC": 3.3,
+   "TYPE2_AC": 7.5
+  },
+  "standards": [
+   "BHARAT_DC001",
+   "CCS2",
+   "LEV_AC",
+   "TYPE2_AC"
+  ],
+  "currents": [
+   "AC",
+   "DC"
+  ],
+  "vehicle_classes": [
+   "car",
+   "two_three_wheeler"
+  ],
+  "source": {
+   "page_first": 88,
+   "page_last": 92,
+   "row_count": 133
+  }
+ },
+ {
+  "id": "evs_08a6802168",
+  "operator": "Sun mobility",
+  "ownership": "private",
+  "state": "Delhi",
+  "state_code": "DL",
+  "district": "West Delhi",
+  "city": "Delhi",
+  "address": "Bindapur Terminal Binda Pur Road Delhi, Delhi Is 110059",
+  "latitude": 28.6087,
+  "longitude": 77.06639,
+  "location_quality": "ok",
+  "mixed_admin": false,
+  "chargers": [
+   {
+    "type_raw": "Bharat AC-001",
+    "standards": [
+     "BHARAT_AC001"
+    ],
+    "lev_variant": null,
+    "charger_kw": 10,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "BHARAT_AC001",
+      "kw": 3.3
+     }
+    ],
+    "count": 3
+   },
+   {
+    "type_raw": "Bharat DC-001",
+    "standards": [
+     "BHARAT_DC001"
+    ],
+    "lev_variant": null,
+    "charger_kw": 15,
+    "connectors_per_charger": 1,
+    "guns": [
+     {
+      "standard": "BHARAT_DC001",
+      "kw": 15
+     }
+    ],
+    "count": 1
+   }
+  ],
+  "total_chargers": 4,
+  "total_connectors": 4,
+  "max_power_kw": 15,
+  "max_kw_by_standard": {
+   "BHARAT_AC001": 3.3,
+   "BHARAT_DC001": 15
+  },
+  "standards": [
+   "BHARAT_AC001",
+   "BHARAT_DC001"
+  ],
+  "currents": [
+   "AC",
+   "DC"
+  ],
+  "vehicle_classes": [
+   "car",
+   "two_three_wheeler"
+  ],
+  "source": {
+   "page_first": 72,
+   "page_last": 72,
+   "row_count": 4
+  }
+ }
+]
