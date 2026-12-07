@@ -1,4 +1,6 @@
 import { nearQuery, pointsQuery, type Filters } from "./filters";
+import { deviceId, type Outcome } from "./report";
+import type { Problem } from "./status";
 import type { ConnectorType, Operator, Point, Station, StationSummary } from "./types";
 
 // The browser reaches the API under /api: Caddy in production, a Next
@@ -31,4 +33,44 @@ export async function fetchConnectorTypes(): Promise<ConnectorType[]> {
 
 export async function fetchOperators(): Promise<Operator[]> {
   return (await getJSON<{ operators: Operator[] }>("/operators")).operators;
+}
+
+// ReportError says why a report did not go through: too many from this
+// device or network (retry after so many seconds), nothing left to undo,
+// or anything else.
+export class ReportError extends Error {
+  constructor(
+    readonly reason: "limited" | "gone" | "failed",
+    readonly retryAfter = 0,
+  ) {
+    super(`report ${reason}`);
+  }
+}
+
+async function report(slug: string, method: "POST" | "DELETE", path: string, body?: object): Promise<Station> {
+  let res: Response;
+  try {
+    res = await fetch(`${base}/stations/${encodeURIComponent(slug)}/${path}`, {
+      method,
+      headers: { "Device-Id": deviceId(), ...(body && { "Content-Type": "application/json" }) },
+      body: body && JSON.stringify(body),
+    });
+  } catch {
+    throw new ReportError("failed");
+  }
+  if (res.status === 429) throw new ReportError("limited", Number(res.headers.get("Retry-After")) || 0);
+  if (res.status === 404 && method === "DELETE") throw new ReportError("gone");
+  if (!res.ok) throw new ReportError("failed");
+  return res.json() as Promise<Station>;
+}
+
+// sendReport records whether the charger worked and returns the station as
+// it now stands.
+export function sendReport(slug: string, outcome: Outcome, problem?: Problem): Promise<Station> {
+  return report(slug, "POST", "reports", problem ? { outcome, problem } : { outcome });
+}
+
+// withdrawReport takes back this device's report from the last hour.
+export function withdrawReport(slug: string): Promise<Station> {
+  return report(slug, "DELETE", "reports/latest");
 }

@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getConnectorTypes, getStation } from "@/lib/api";
-import { formatDate, formatPower } from "@/lib/format";
-import { statusHeadline, STATUS_COLORS } from "@/lib/status";
+import { formatPower } from "@/lib/format";
+import { onDate, statusHeadline, STATUS_COLORS } from "@/lib/status";
 
 export const alt = "EV charger on Voltmap";
 export const size = { width: 1200, height: 630 };
@@ -14,7 +14,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const name = s?.name ?? "EV charger";
   const where = s ? [s.operator?.name, s.city].filter(Boolean).join(" · ") : "";
   const plugs = (s?.connectors ?? []).slice(0, 3);
-  const h = s ? statusHeadline(s.status, s.evidence[0], formatDate) : null;
+  const h = s ? statusHeadline(s.status, s.evidence[0], onDate) : null;
   const c = STATUS_COLORS.light;
   const mark =
     h?.state === "working"

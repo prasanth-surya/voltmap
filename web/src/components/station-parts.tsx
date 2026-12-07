@@ -13,16 +13,28 @@ const tint: Record<DisplayStatus, string> = {
 };
 
 // StatusBlock says whether the station works and how fresh that is. when
-// formats dates; see statusHeadline.
-export function StatusBlock({ station, when }: { station: Station; when: (iso: string) => string }) {
+// formats dates; see statusHeadline. children go at its foot: the report
+// control, which changes what the block says.
+export function StatusBlock({
+  station,
+  when,
+  children,
+}: {
+  station: Station;
+  when: (iso: string) => string;
+  children?: React.ReactNode;
+}) {
   const h = statusHeadline(station.status, station.evidence[0], when);
   return (
-    <div className={`flex gap-3 rounded-xl px-3.5 py-3 ${tint[h.state]}`}>
-      <StatusMark state={h.state} className="mt-[3px] size-3.5" />
-      <div className="min-w-0 text-sm">
-        <p className="font-semibold">{h.title}</p>
-        <p className="mt-0.5 text-muted">{h.detail}</p>
+    <div className={`rounded-xl px-3.5 py-3 ${tint[h.state]}`}>
+      <div className="flex gap-3">
+        <StatusMark state={h.state} className="mt-[3px] size-3.5" />
+        <div className="min-w-0 text-sm">
+          <p className="font-semibold">{h.title}</p>
+          <p className="mt-0.5 text-muted">{h.detail}</p>
+        </div>
       </div>
+      {children}
     </div>
   );
 }
@@ -96,13 +108,13 @@ export function StationFacts({ station: s }: { station: Station }) {
 
 const editNames: Record<string, string> = { ocm: "Open Charge Map", osm: "OpenStreetMap" };
 
-// SourceLinks sends drivers to the open sources, where a correction or a
-// check-in helps everyone, Voltmap included.
+// SourceLinks sends people to the open sources for anything wrong with
+// the listing itself, where a fix reaches every app that uses them.
 export function SourceLinks({ station }: { station: Station }) {
   if (station.links.length === 0) return null;
   return (
     <p className="text-sm text-muted">
-      Charged here, or found it broken? Update it on{" "}
+      Wrong place, plugs or name? Fix it on{" "}
       {station.links.map((l, i) => (
         <span key={l.url}>
           {i > 0 && " or "}

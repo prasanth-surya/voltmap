@@ -1,4 +1,4 @@
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import type { ConnectorType, SourceInfo, Station } from "./types";
 
 export type ApiHealth =
@@ -29,11 +29,15 @@ function apiBase() {
   return process.env.API_URL ?? "http://localhost:8080";
 }
 
+export const stationTag = (idOrSlug: string) => `station:${idOrSlug}`;
+
 // getStation is cached for a few minutes: station data changes when an
-// import runs, not per request. It returns null for an unknown station.
+// import runs or a driver reports, and a report expires the tag. It returns
+// null for an unknown station.
 export async function getStation(idOrSlug: string): Promise<Station | null> {
   "use cache";
   cacheLife("minutes");
+  cacheTag(stationTag(idOrSlug));
   const res = await fetch(`${apiBase()}/v1/stations/${encodeURIComponent(idOrSlug)}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`station ${idOrSlug}: HTTP ${res.status}`);

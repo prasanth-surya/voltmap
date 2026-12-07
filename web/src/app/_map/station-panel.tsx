@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ReportControl } from "@/components/report-control";
 import { ShareButton } from "@/components/share-button";
 import {
   ConnectorList,
@@ -14,7 +15,7 @@ import {
   StatusBlock,
 } from "@/components/station-parts";
 import { fetchStation } from "@/lib/browser-api";
-import { formatAgo } from "@/lib/status";
+import { formatAgo, pointCode } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import { ArrowRightIcon, CloseIcon, DirectionsIcon } from "./icons";
 
@@ -22,6 +23,8 @@ type Props = {
   slug: string;
   connectorTypes: ConnectorType[];
   onClose: () => void;
+  // A driver's report changed the station's status: [slug, point code].
+  onStatus: (slug: string, code: string) => void;
 };
 
 type Load = { state: "loading" } | { state: "error" } | { state: "ready"; station: Station };
@@ -29,7 +32,7 @@ type Load = { state: "loading" } | { state: "error" } | { state: "ready"; statio
 export const sheet =
   "pointer-events-auto fixed inset-x-0 bottom-0 z-20 flex max-h-[min(70dvh,38rem)] flex-col rounded-t-2xl border-t border-border bg-card shadow-[0_-8px_32px_-12px_rgb(15_23_42/0.3)] md:inset-x-auto md:top-4 md:right-4 md:bottom-4 md:max-h-none md:w-[23.5rem] md:rounded-2xl md:border";
 
-export function StationPanel({ slug, connectorTypes, onClose }: Props) {
+export function StationPanel({ slug, connectorTypes, onClose, onStatus }: Props) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -93,7 +96,17 @@ export function StationPanel({ slug, connectorTypes, onClose }: Props) {
             </button>
           </div>
         )}
-        {load.state === "ready" && <StationDetails station={load.station} connectorTypes={connectorTypes} headingRef={heading} />}
+        {load.state === "ready" && (
+          <StationDetails
+            station={load.station}
+            connectorTypes={connectorTypes}
+            headingRef={heading}
+            onChange={(s) => {
+              setLoad({ state: "ready", station: s });
+              onStatus(s.slug, pointCode(s.status.summary, s.status.last_known));
+            }}
+          />
+        )}
       </div>
     </aside>
   );
@@ -103,10 +116,12 @@ function StationDetails({
   station: s,
   connectorTypes,
   headingRef,
+  onChange,
 }: {
   station: Station;
   connectorTypes: ConnectorType[];
   headingRef: React.RefObject<HTMLHeadingElement | null>;
+  onChange: (s: Station) => void;
 }) {
   const operator = operatorLine(s);
   const place = placeLine(s);
@@ -121,7 +136,9 @@ function StationDetails({
       {operator && <p className="mt-0.5 text-sm text-muted">{operator}</p>}
 
       <div className="mt-3">
-        <StatusBlock station={s} when={(iso) => formatAgo(iso)} />
+        <StatusBlock station={s} when={(iso) => formatAgo(iso)}>
+          <ReportControl station={s} onChange={onChange} />
+        </StatusBlock>
       </div>
 
       {place && <p className="mt-3 text-sm leading-relaxed">{place}</p>}

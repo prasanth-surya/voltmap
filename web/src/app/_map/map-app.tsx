@@ -79,6 +79,10 @@ export function MapApp() {
     p.delete("station");
     writeURL(p);
   }, []);
+  // A report changes one pin; the rest stay as loaded.
+  const onStatus = useCallback((slug: string, code: string) => {
+    setResult((r) => ({ ...r, points: r.points.map((p) => (p[0] === slug ? [p[0], p[1], p[2], code, p[4]] : p)) }));
+  }, []);
   const onLocate = useCallback((lat: number, lon: number) => {
     setLocated({ lat, lon });
     setListOpen(true);
@@ -138,7 +142,7 @@ export function MapApp() {
       </div>
 
       {selected ? (
-        <StationPanel key={selected} slug={selected} connectorTypes={connectorTypes} onClose={close} />
+        <StationPanel key={selected} slug={selected} connectorTypes={connectorTypes} onClose={close} onStatus={onStatus} />
       ) : (
         listOpen &&
         origin && (
