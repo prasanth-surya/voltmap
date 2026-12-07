@@ -9,11 +9,14 @@ import (
 )
 
 // Operator is one charging network from data/operator_aliases.json.
-// Aliases are in OperatorNorm form.
+// Aliases are in OperatorNorm form. A host owns sites that other networks
+// run chargers on: fuel retailers and power utilities. BEE lists the host
+// where OCM and OSM list the network, so a host never conflicts in matching.
 type Operator struct {
 	Slug    string   `json:"slug"`
 	Name    string   `json:"name"`
 	Aliases []string `json:"aliases"`
+	Host    bool     `json:"host,omitempty"`
 }
 
 func LoadOperators() ([]Operator, error) {

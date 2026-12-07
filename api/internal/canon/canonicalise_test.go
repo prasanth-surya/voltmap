@@ -251,3 +251,20 @@ func TestUnprocessedWithoutFilterSeesEverySource(t *testing.T) {
 		t.Error("no records returned without a source filter")
 	}
 }
+
+// BEE names the site's owner (a fuel retailer, a power utility) where OCM
+// names the charging network on the forecourt; that is no conflict.
+func TestCanonicaliseMatchesHostAndNetwork(t *testing.T) {
+	pool := testdb.Open(t)
+	a, b := newSource(t, pool), newSource(t, pool)
+	a.add("1", "Sri Venkateshwara Auto Fuels", "Statiq", 18.5204, 73.8567, canon.CCS2)
+	b.add("x", "", "BPCL", 18.52043, 73.8567, canon.CCS2) // about 3 m away
+
+	importAndCanonicalise(t, pool, a)
+	if res := importAndCanonicalise(t, pool, b); res.Matched != 1 {
+		t.Errorf("result = %+v, want the BPCL listing matched to the Statiq station", res)
+	}
+	if s := stationOf(t, pool, b.name, "x"); s.operator != "statiq" {
+		t.Errorf("operator = %q, want the network, statiq", s.operator)
+	}
+}

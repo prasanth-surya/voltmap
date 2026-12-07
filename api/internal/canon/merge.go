@@ -227,3 +227,19 @@ func newerFirst(a, b *time.Time) int {
 	}
 	return b.Compare(*a)
 }
+
+// DisplayName is the station's name, or for listings without one (BEE
+// rows, many OSM nodes) the operator and town: "BPCL, Agnampudi".
+func (m Merged) DisplayName() string {
+	if m.Name != "" {
+		return m.Name
+	}
+	base := m.OperatorText
+	if base == "" {
+		base = "EV charging station"
+	}
+	if m.City != "" {
+		return base + ", " + m.City
+	}
+	return base
+}

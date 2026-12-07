@@ -54,10 +54,18 @@ func Canonicalise(ctx context.Context, db *pgxpool.Pool, only ...string) (Result
 type canonicaliser struct {
 	aliases     map[string]string // alias to operator slug
 	operatorIDs map[string]string // operator slug to id
+	hosts       map[string]bool   // slugs of site owners, see Operator.Host
 }
 
 func newCanonicaliser(ctx context.Context, db *pgxpool.Pool) (*canonicaliser, error) {
-	c := &canonicaliser{aliases: map[string]string{}, operatorIDs: map[string]string{}}
+	c := &canonicaliser{aliases: map[string]string{}, operatorIDs: map[string]string{}, hosts: map[string]bool{}}
+	ops, err := LoadOperators()
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range ops {
+		c.hosts[o.Slug] = o.Host
+	}
 	rows, err := db.Query(ctx, `
 		SELECT o.slug, o.id::text, coalesce(a.alias, '')
 		FROM operators o LEFT JOIN operator_aliases a ON a.operator_id = o.id`)
@@ -201,7 +209,7 @@ func (c *canonicaliser) bestCandidate(ctx context.Context, tx pgx.Tx, r record) 
 	}
 	defer rows.Close()
 
-	own := Candidate{OperatorA: ResolveOperator(r.station.OperatorText, c.aliases)}
+	own := Candidate{OperatorA: c.matchOperator(ResolveOperator(r.station.OperatorText, c.aliases))}
 	for _, conn := range r.station.Connectors {
 		own.TypesA = append(own.TypesA, conn.TypeCode)
 	}
@@ -212,6 +220,7 @@ func (c *canonicaliser) bestCandidate(ctx context.Context, tx pgx.Tx, r record) 
 		if err := rows.Scan(&cand.stationID, &cand.DistM, &cand.NameSim, &cand.OperatorB, &cand.TypesB); err != nil {
 			return nil, err
 		}
+		cand.OperatorB = c.matchOperator(cand.OperatorB)
 		if s := Score(cand.Candidate); s > bestScore {
 			bestScore, best = s, &cand
 		}
@@ -219,16 +228,30 @@ func (c *canonicaliser) bestCandidate(ctx context.Context, tx pgx.Tx, r record) 
 	return best, rows.Err()
 }
 
+// matchOperator is the operator as matching sees it: a host counts as
+// unknown, so it neither confirms nor contradicts a candidate.
+func (c *canonicaliser) matchOperator(slug string) string {
+	if c.hosts[slug] {
+		return ""
+	}
+	return slug
+}
+
 func (c *canonicaliser) create(ctx context.Context, tx pgx.Tx, s sources.RawStation) (string, error) {
 	m := Merge([]sources.RawStation{s}, c.aliases)
-	name := displayName(m)
+	name := m.DisplayName()
+	// The slug adds the city itself, so it is built from the bare name.
+	slugName := m.Name
+	if slugName == "" {
+		slugName = m.OperatorText
+	}
 	var suffix [3]byte
 	_, _ = rand.Read(suffix[:])
 	var id string
 	err := tx.QueryRow(ctx, `
 		INSERT INTO stations (slug, name, name_norm, lat, lon)
 		VALUES ($1, $2, $3, $4, $5) RETURNING id::text`,
-		StationSlug(m.City, name, hex.EncodeToString(suffix[:])), name, NameNorm(name), m.Lat, m.Lon,
+		StationSlug(m.City, slugName, hex.EncodeToString(suffix[:])), name, NameNorm(name), m.Lat, m.Lon,
 	).Scan(&id)
 	return id, err
 }
@@ -251,7 +274,7 @@ func (c *canonicaliser) rebuild(ctx context.Context, tx pgx.Tx, stationID string
 		return err
 	}
 	m := Merge(recs, c.aliases)
-	name := displayName(m)
+	name := m.DisplayName()
 
 	var operatorID *string
 	if id, ok := c.operatorIDs[m.OperatorSlug]; ok {
@@ -307,16 +330,6 @@ func (c *canonicaliser) rebuild(ctx context.Context, tx pgx.Tx, stationID string
 		stationID, fields)
 
 	return tx.SendBatch(ctx, b).Close()
-}
-
-func displayName(m Merged) string {
-	switch {
-	case m.Name != "":
-		return m.Name
-	case m.OperatorText != "":
-		return m.OperatorText
-	}
-	return "EV charging station"
 }
 
 func nullable(s string) *string {

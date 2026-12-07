@@ -177,3 +177,21 @@ func TestMergeInfersOperatorFromName(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayName(t *testing.T) {
+	cases := []struct {
+		m    Merged
+		want string
+	}{
+		{Merged{Name: "Statiq Phoenix Mall", OperatorText: "Statiq", City: "Pune"}, "Statiq Phoenix Mall"},
+		{Merged{OperatorText: "BPCL", City: "Agnampudi"}, "BPCL, Agnampudi"},
+		{Merged{OperatorText: "BPCL"}, "BPCL"},
+		{Merged{City: "Pune"}, "EV charging station, Pune"},
+		{Merged{}, "EV charging station"},
+	}
+	for _, c := range cases {
+		if got := c.m.DisplayName(); got != c.want {
+			t.Errorf("DisplayName(%+v) = %q, want %q", c.m, got, c.want)
+		}
+	}
+}
