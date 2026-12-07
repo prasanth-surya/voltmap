@@ -5,6 +5,8 @@
 //	import -source ocm -full    everything
 //	import -source bee -file stations.json
 //	import -rebuild             rebuild every station, after changing merge rules
+//
+// Every run ends by recomputing whether each station is working.
 package main
 
 import (
@@ -26,6 +28,7 @@ import (
 	"github.com/prasanth-surya/voltmap/api/internal/sources/bee"
 	"github.com/prasanth-surya/voltmap/api/internal/sources/ocm"
 	"github.com/prasanth-surya/voltmap/api/internal/sources/osm"
+	"github.com/prasanth-surya/voltmap/api/internal/status"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
 )
 
@@ -82,6 +85,15 @@ func run() error {
 	}
 	fmt.Printf("stations: %d records, %d created, %d matched, %d updated, %d for review in %s\n",
 		c.Processed, c.Created, c.Matched, c.Updated, c.Review, time.Since(start).Round(time.Millisecond))
+
+	start = time.Now()
+	sw, err := status.Sweep(ctx, pool, time.Now())
+	if err != nil {
+		return err
+	}
+	fmt.Printf("status: %d stations, %d changed (%d working, %d broken, %d unknown) in %s\n",
+		sw.Stations, sw.Changed, sw.Counts[status.LikelyWorking], sw.Counts[status.LikelyBroken],
+		sw.Counts[status.Unknown], time.Since(start).Round(time.Millisecond))
 	return nil
 }
 

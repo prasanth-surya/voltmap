@@ -329,6 +329,17 @@ func (c *canonicaliser) rebuild(ctx context.Context, tx pgx.Tx, stationID string
 	b.Queue(`DELETE FROM station_field_sources WHERE station_id = $1 AND field <> ALL($2::text[])`,
 		stationID, fields)
 
+	// Source evidence is replaced wholesale; drivers' reports are left alone.
+	b.Queue(`DELETE FROM status_signals WHERE station_id = $1 AND kind IN ('listing', 'verified', 'checkin')`, stationID)
+	for _, r := range recs {
+		for _, e := range r.Evidence {
+			b.Queue(`
+				INSERT INTO status_signals (station_id, kind, status, source, note, observed_at)
+				VALUES ($1, $2, $3, $4, $5, $6)`,
+				stationID, e.Kind, e.Status, r.Source, nullable(e.Note), e.ObservedAt)
+		}
+	}
+
 	return tx.SendBatch(ctx, b).Close()
 }
 

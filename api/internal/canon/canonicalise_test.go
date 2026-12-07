@@ -268,3 +268,45 @@ func TestCanonicaliseMatchesHostAndNetwork(t *testing.T) {
 		t.Errorf("operator = %q, want the network, statiq", s.operator)
 	}
 }
+
+func TestCanonicaliseStoresEvidenceAsSignals(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+	a, b := newSource(t, pool), newSource(t, pool)
+	t1 := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	t0 := time.Date(2025, 10, 26, 0, 0, 0, 0, time.UTC)
+	a.add("1", "Statiq Viman Nagar", "Statiq", 18.5679, 73.9143, canon.CCS2)
+	a.stations[0].Evidence = []sources.Evidence{{Kind: "verified", Status: "working", ObservedAt: t1}}
+	b.add("x", "", "Statiq", 18.56792, 73.9143, canon.CCS2)
+	b.stations[0].Evidence = []sources.Evidence{{Kind: "listing", Status: "working", ObservedAt: t0}}
+
+	importAndCanonicalise(t, pool, a)
+	importAndCanonicalise(t, pool, b)
+
+	signals := func() map[string]string {
+		rows, err := pool.Query(ctx, `
+			SELECT g.source, g.kind || ':' || g.status FROM status_signals g
+			JOIN source_records r ON r.station_id = g.station_id
+			WHERE r.source = $1 AND r.external_id = '1'`, a.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for rows.Next() {
+			var src, ks string
+			_ = rows.Scan(&src, &ks)
+			out[src] = ks
+		}
+		return out
+	}
+	if got := signals(); got[a.name] != "verified:working" || got[b.name] != "listing:working" || len(got) != 2 {
+		t.Fatalf("signals = %v", got)
+	}
+
+	// The first source changes its mind: its old signal is replaced.
+	a.stations[0].Evidence = []sources.Evidence{{Kind: "verified", Status: "broken", ObservedAt: t1.Add(24 * time.Hour)}}
+	importAndCanonicalise(t, pool, a)
+	if got := signals(); got[a.name] != "verified:broken" || len(got) != 2 {
+		t.Errorf("signals after the change = %v", got)
+	}
+}
