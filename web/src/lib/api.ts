@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import type { ConnectorType, Station } from "./types";
+import type { ConnectorType, SourceInfo, Station } from "./types";
 
 export type ApiHealth =
   | { api: "up"; database: "connected" | "unreachable"; latencyMs: number }
@@ -46,4 +46,15 @@ export async function getConnectorTypes(): Promise<ConnectorType[]> {
   const res = await fetch(`${apiBase()}/v1/connector-types`);
   if (!res.ok) throw new Error(`connector types: HTTP ${res.status}`);
   return (await res.json()).connector_types;
+}
+
+// getSources reports how fresh each source's data is, read per request.
+export async function getSources(): Promise<SourceInfo[] | null> {
+  try {
+    const res = await fetch(`${apiBase()}/v1/sources`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    if (!res.ok) return null;
+    return (await res.json()).sources;
+  } catch {
+    return null;
+  }
 }
