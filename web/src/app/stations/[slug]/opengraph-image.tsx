@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getConnectorTypes, getStation } from "@/lib/api";
-import { formatPower } from "@/lib/format";
+import { formatDate, formatPower } from "@/lib/format";
+import { statusHeadline, STATUS_COLORS } from "@/lib/status";
 
 export const alt = "EV charger on Voltmap";
 export const size = { width: 1200, height: 630 };
@@ -13,6 +14,14 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const name = s?.name ?? "EV charger";
   const where = s ? [s.operator?.name, s.city].filter(Boolean).join(" · ") : "";
   const plugs = (s?.connectors ?? []).slice(0, 3);
+  const h = s ? statusHeadline(s.status, s.evidence[0], formatDate) : null;
+  const c = STATUS_COLORS.light;
+  const mark =
+    h?.state === "working"
+      ? { background: c.ok }
+      : h?.state === "broken"
+        ? { background: c.bad }
+        : { border: `4px solid ${h?.state === "last_broken" ? c.bad : c.grey}` };
 
   return new ImageResponse(
     (
@@ -29,7 +38,9 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 30, fontWeight: 700 }}>
-          <div style={{ width: 22, height: 22, borderRadius: 11, background: "#1c3cb2" }} />
+          <div style={{ width: 22, height: 22, borderRadius: 11, border: "4px solid #1b1f27", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: 8, height: 8, borderRadius: 4, background: c.ok }} />
+          </div>
           Voltmap
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -37,6 +48,13 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             {name}
           </div>
           {where && <div style={{ fontSize: 34, color: "#5b6270" }}>{where}</div>}
+          {h && (
+            <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 18, fontSize: 30 }}>
+              <div style={{ width: 24, height: 24, borderRadius: 12, ...mark }} />
+              <span>{h.title}</span>
+              <span style={{ color: "#5b6270" }}>{h.detail.replace(/\. Nobody has confirmed it since\.$|\. Nothing since\.$|\. No report since\.$/, ".")}</span>
+            </div>
+          )}
         </div>
         <div style={{ display: "flex", gap: 16 }}>
           {plugs.map((c) => (

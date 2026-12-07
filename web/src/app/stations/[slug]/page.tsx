@@ -3,10 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowRightIcon, DirectionsIcon } from "@/app/_map/icons";
-import { ConnectorList, directionsURL, EvidenceList, placeLine, StationFacts, StatusBlock } from "@/components/station-parts";
+import { ShareButton } from "@/components/share-button";
+import {
+  ConnectorList,
+  directionsURL,
+  EvidenceList,
+  operatorLine,
+  placeLine,
+  SourceLinks,
+  StationFacts,
+  StatusBlock,
+} from "@/components/station-parts";
 import { getConnectorTypes, getStation } from "@/lib/api";
 import { formatDate, formatPower } from "@/lib/format";
-import { displayStatus } from "@/lib/status";
+import { displayStatus, statusHeadline } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import { StationMap } from "./station-map";
 
@@ -16,18 +26,21 @@ export async function generateMetadata({ params }: PageProps<"/stations/[slug]">
   if (!s) return { title: "Charger not found · Voltmap" };
   const place = [s.city, s.state].filter(Boolean).join(", ");
   return {
-    title: `${s.name}${place ? `, ${place}` : ""} · Voltmap`,
+    title: `${s.name}${place && !s.name.includes(s.city ?? "") ? `, ${place}` : ""} · Voltmap`,
     description: describe(s, types),
   };
 }
 
-// describe writes a one-line summary for search results and link previews.
+// describe writes a short summary for search results and link previews:
+// the fastest plug, who runs it, and whether it works.
 function describe(s: Station, types: ConnectorType[]): string {
-  const best = s.connectors[0];
-  const name = types.find((t) => t.code === best?.type)?.name ?? "EV";
-  const plug = best ? `${name} ${best.power_kw ? formatPower(best.power_kw) : ""}`.trim() : "EV";
-  const by = s.operator ? ` run by ${s.operator.name}` : "";
-  return `${plug} charger${by} at ${s.name}${s.city ? `, ${s.city}` : ""}. Connectors, access and directions.`;
+  const fastest = [...s.connectors].sort((a, b) => (b.power_kw ?? 0) - (a.power_kw ?? 0))[0];
+  const plug = fastest
+    ? `${types.find((t) => t.code === fastest.type)?.name ?? "EV"}${fastest.power_kw ? ` ${formatPower(fastest.power_kw)}` : ""}`
+    : "EV";
+  const by = operatorLine(s) ? `, run by ${s.operator!.name}` : "";
+  const h = statusHeadline(s.status, s.evidence[0], formatDate);
+  return `${plug} charger at ${s.name}${s.city && !s.name.includes(s.city) ? `, ${s.city}` : ""}${by}. ${h.title}. ${h.detail}`;
 }
 
 export default function StationPage({ params }: PageProps<"/stations/[slug]">) {
@@ -35,11 +48,11 @@ export default function StationPage({ params }: PageProps<"/stations/[slug]">) {
     <div className="min-h-dvh">
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-5">
-          <Link href="/" className="text-[15px] font-semibold tracking-tight">
+          <Link href="/" className="text-base font-semibold tracking-tight">
             Voltmap
           </Link>
           <Link href="/" className="text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
-            All chargers
+            Map
           </Link>
         </div>
       </header>
@@ -56,48 +69,44 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
   const { slug } = await params;
   const [s, types] = await Promise.all([getStation(slug), getConnectorTypes()]);
   if (!s) notFound();
+  const operator = operatorLine(s);
   const place = placeLine(s);
+  const button = "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-medium transition-colors duration-150";
 
-  // On a phone the map and Directions come straight after the address; on
-  // a wide screen they sit in a column beside the details.
+  // On a phone the map and Directions come straight after the status; on a
+  // wide screen they sit in a column beside the details.
   return (
     <div className="grid gap-8 [grid-template-areas:'head'_'side'_'body'] md:grid-cols-[minmax(0,1fr)_18rem] md:gap-x-12 md:[grid-template-areas:'head_side'_'body_side']">
       <div className="[grid-area:head]">
         <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance md:text-3xl">{s.name}</h1>
-        {s.operator && <p className="mt-1 text-muted">{s.operator.name}</p>}
+        {operator && <p className="mt-1 text-muted">{operator}</p>}
+        <div className="mt-4">
+          <StatusBlock station={s} when={formatDate} />
+        </div>
         {place && <p className="mt-4 leading-relaxed">{place}</p>}
-        {!s.active && (
-          <p className="mt-4 text-sm font-medium text-bad">Every source lists this charger as out of service.</p>
-        )}
+        {!s.active && <p className="mt-3 text-sm font-medium text-bad">Every source lists this charger as out of service.</p>}
       </div>
 
       <aside className="flex flex-col gap-3 [grid-area:side] md:row-span-2">
         <StationMap lat={s.lat} lon={s.lon} status={displayStatus(s.status.summary, s.status.last_known)} name={s.name} />
-        <a
-          href={directionsURL(s)}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-medium text-accent-fg transition-opacity duration-150 hover:opacity-90"
-        >
+        <a href={directionsURL(s)} target="_blank" rel="noreferrer" className={`${button} bg-fg text-bg hover:bg-fg/85`}>
           <DirectionsIcon className="size-[18px]" />
           Directions
         </a>
-        <Link
-          href={`/?station=${s.slug}#15/${s.lat}/${s.lon}`}
-          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border px-4 text-sm font-medium transition-colors duration-150 hover:bg-surface-2"
-        >
-          Chargers nearby
-          <ArrowRightIcon className="size-4" />
-        </Link>
+        <div className="grid grid-cols-2 gap-2">
+          <ShareButton title={s.name} path={`/stations/${s.slug}`} className={`${button} border border-border hover:bg-surface-2`} />
+          <Link href={`/?station=${s.slug}#15/${s.lat}/${s.lon}`} className={`${button} border border-border hover:bg-surface-2`}>
+            On the map
+            <ArrowRightIcon className="size-4" />
+          </Link>
+        </div>
       </aside>
 
-      <div className="[grid-area:body] md:-mt-2">
-        <StatusBlock station={s} when={formatDate} />
-
-        <h2 className="mt-8 text-sm font-semibold">Connectors</h2>
+      <div className="[grid-area:body]">
+        <h2 className="text-sm font-semibold">Plugs</h2>
         <ConnectorList station={s} types={types} />
 
-        {s.evidence.length > 0 && (
+        {s.evidence.length > 1 && (
           <>
             <h2 className="mt-8 text-sm font-semibold">What this is based on</h2>
             <EvidenceList station={s} limit={10} />
@@ -106,6 +115,9 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
 
         <div className="mt-8">
           <StationFacts station={s} />
+        </div>
+        <div className="mt-6 border-t border-border pt-5">
+          <SourceLinks station={s} />
         </div>
       </div>
     </div>
@@ -119,8 +131,8 @@ function StationSkeleton() {
       <div>
         <div className={`h-8 w-2/3 ${bar}`} />
         <div className={`mt-2 h-5 w-1/4 ${bar}`} />
-        <div className={`mt-5 h-5 w-full ${bar}`} />
-        <div className={`mt-6 h-12 w-full ${bar}`} />
+        <div className={`mt-4 h-14 w-full ${bar}`} />
+        <div className={`mt-4 h-5 w-full ${bar}`} />
         <div className={`mt-8 h-32 w-full ${bar}`} />
       </div>
       <div className={`aspect-[4/3] md:aspect-square ${bar}`} />

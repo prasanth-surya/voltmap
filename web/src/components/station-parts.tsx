@@ -1,32 +1,24 @@
 // Pieces of a station shown both in the map panel and on the station page.
 
-import { formatAccess, formatDate, formatPlace, formatPower, formatSource } from "@/lib/format";
+import { formatAccess, formatDate, formatFee, formatPlace, formatPower, formatSource } from "@/lib/format";
 import { evidenceLine, statusHeadline, type DisplayStatus } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
-
-const marker: Record<DisplayStatus, string> = {
-  working: "bg-ok",
-  broken: "bg-bad",
-  listed: "border-2 border-ok",
-  last_broken: "border-2 border-bad",
-  none: "border-2 border-muted",
-};
+import { StatusMark } from "./status-mark";
 
 const tint: Record<DisplayStatus, string> = {
   working: "bg-ok/10",
   broken: "bg-bad/10",
-  listed: "bg-surface-2",
-  last_broken: "bg-surface-2",
-  none: "bg-surface-2",
+  last_broken: "bg-bad/5",
+  unconfirmed: "bg-surface-2",
 };
 
 // StatusBlock says whether the station works and how fresh that is. when
 // formats dates; see statusHeadline.
 export function StatusBlock({ station, when }: { station: Station; when: (iso: string) => string }) {
-  const h = statusHeadline(station.status, when);
+  const h = statusHeadline(station.status, station.evidence[0], when);
   return (
-    <div className={`flex gap-3 rounded-xl px-3.5 py-3 ${tint[h.state]}`} role="status">
-      <span className={`mt-1 size-3 shrink-0 rounded-full ${marker[h.state]}`} aria-hidden="true" />
+    <div className={`flex gap-3 rounded-xl px-3.5 py-3 ${tint[h.state]}`}>
+      <StatusMark state={h.state} className="mt-[3px] size-3.5" />
       <div className="min-w-0 text-sm">
         <p className="font-semibold">{h.title}</p>
         <p className="mt-0.5 text-muted">{h.detail}</p>
@@ -37,11 +29,9 @@ export function StatusBlock({ station, when }: { station: Station; when: (iso: s
 
 // EvidenceList shows what the status is based on, newest first.
 export function EvidenceList({ station, limit = 4 }: { station: Station; limit?: number }) {
-  const items = station.evidence.slice(0, limit);
-  if (items.length === 0) return null;
   return (
     <ul className="mt-2 space-y-1.5 text-sm">
-      {items.map((e, i) => (
+      {station.evidence.slice(0, limit).map((e, i) => (
         <li key={i} className="flex justify-between gap-4">
           <span className="min-w-0">{evidenceLine(e)}</span>
           <time dateTime={e.observed_at} className="shrink-0 text-muted tabular-nums">
@@ -56,7 +46,7 @@ export function EvidenceList({ station, limit = 4 }: { station: Station; limit?:
 export function ConnectorList({ station, types }: { station: Station; types: ConnectorType[] }) {
   const name = (code: string) => types.find((t) => t.code === code)?.name ?? code;
   if (station.connectors.length === 0) {
-    return <p className="mt-2 text-sm text-muted">No connector details listed.</p>;
+    return <p className="mt-2 text-sm text-muted">No plug details listed.</p>;
   }
   return (
     <ul className="mt-2 divide-y divide-border rounded-xl border border-border">
@@ -64,9 +54,7 @@ export function ConnectorList({ station, types }: { station: Station; types: Con
         <li key={c.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
           <div className="min-w-0">
             <p className="text-sm font-medium">{name(c.type)}</p>
-            <p className="text-xs text-muted">
-              {c.current === "unknown" ? "Current not listed" : c.current.toUpperCase()}
-            </p>
+            <p className="text-xs text-muted">{c.current === "unknown" ? "Current not listed" : c.current.toUpperCase()}</p>
           </div>
           <p className="shrink-0 text-right text-sm tabular-nums">
             {formatPower(c.power_kw)}
@@ -78,7 +66,15 @@ export function ConnectorList({ station, types }: { station: Station; types: Con
   );
 }
 
+// Source names as a label, not after "on".
+const sourceLabels: Record<string, string> = { bee: "Government BEE list" };
+const sourceLabel = (s: string) => sourceLabels[s] ?? formatSource(s);
+
 export function StationFacts({ station: s }: { station: Station }) {
+  // The source's date only adds something when it is not the evidence date
+  // already shown above.
+  const newest = s.evidence[0]?.observed_at.slice(0, 10);
+  const updated = s.source_updated_at && s.source_updated_at.slice(0, 10) !== newest ? s.source_updated_at : null;
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
       <dt className="text-muted">Access</dt>
@@ -86,22 +82,53 @@ export function StationFacts({ station: s }: { station: Station }) {
       {s.fee_text && (
         <>
           <dt className="text-muted">Cost</dt>
-          <dd className="break-words">{s.fee_text}</dd>
+          <dd className="break-words">{formatFee(s.fee_text)}</dd>
         </>
       )}
       <dt className="text-muted">Source</dt>
       <dd>
-        {s.sources.map(formatSource).join(", ")}
-        {s.source_updated_at && (
-          <span className="text-muted">, last updated {formatDate(s.source_updated_at)}</span>
-        )}
+        {s.sources.map(sourceLabel).join(", ")}
+        {updated && <span className="text-muted">, updated {formatDate(updated)}</span>}
       </dd>
     </dl>
   );
 }
 
+const editNames: Record<string, string> = { ocm: "Open Charge Map", osm: "OpenStreetMap" };
+
+// SourceLinks sends drivers to the open sources, where a correction or a
+// check-in helps everyone, Voltmap included.
+export function SourceLinks({ station }: { station: Station }) {
+  if (station.links.length === 0) return null;
+  return (
+    <p className="text-sm text-muted">
+      Charged here, or found it broken? Update it on{" "}
+      {station.links.map((l, i) => (
+        <span key={l.url}>
+          {i > 0 && " or "}
+          <a
+            href={l.url}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-fg underline decoration-fg/30 underline-offset-4 hover:decoration-fg"
+          >
+            {editNames[l.source] ?? l.source}
+          </a>
+        </span>
+      ))}
+      .
+    </p>
+  );
+}
+
 export function placeLine(s: Station): string {
   return formatPlace(s);
+}
+
+// operatorLine is the operator, unless the station's name already says it.
+export function operatorLine(s: Station): string | null {
+  if (!s.operator) return null;
+  return s.name.toLowerCase().includes(s.operator.name.toLowerCase()) ? null : s.operator.name;
 }
 
 export function directionsURL(s: { lat: number; lon: number }): string {
