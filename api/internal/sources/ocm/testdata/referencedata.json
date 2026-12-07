@@ -1,0 +1,46 @@
+{
+ "Operators": [
+  {
+   "ID": 45,
+   "Title": "(Business Owner at Location)"
+  },
+  {
+   "ID": 1,
+   "Title": "(Unknown Operator)"
+  },
+  {
+   "ID": 4044,
+   "Title": "EVee Buddy (IN)"
+  },
+  {
+   "ID": 1242,
+   "Title": "GE WattStation (No longer active)"
+  },
+  {
+   "ID": 3436,
+   "Title": "Tata Power"
+  }
+ ],
+ "ConnectionTypes": [
+  {
+   "ID": 33,
+   "Title": "CCS (Type 2)"
+  },
+  {
+   "ID": 1040,
+   "Title": "GB-T DC - GB/T 20234.3"
+  },
+  {
+   "ID": 25,
+   "Title": "Type 2 (Socket Only)"
+  },
+  {
+   "ID": 1036,
+   "Title": "Type 2 (Tethered Connector) "
+  },
+  {
+   "ID": 0,
+   "Title": "Unknown"
+  }
+ ]
+}

@@ -1,0 +1,315 @@
+[
+ {
+  "IsRecentlyVerified": false,
+  "DateLastVerified": "2026-01-12T16:55:00Z",
+  "ID": 472811,
+  "UUID": "F1411DA3-D3D3-4CF6-91D7-DA8C62475A11",
+  "DataProviderID": 1,
+  "OperatorID": 3436,
+  "UsageTypeID": 4,
+  "UsageCost": "24",
+  "AddressInfo": {
+   "ID": 473200,
+   "Title": "Tata PowerYamuna Expressway Mathura RHS",
+   "AddressLine1": "Yamuna Expressway",
+   "Town": "Yamuna Expressway ",
+   "StateOrProvince": "Uttar Pradesh",
+   "Postcode": "281202",
+   "CountryID": 106,
+   "Latitude": 27.61204701128193,
+   "Longitude": 77.74185073192439,
+   "DistanceUnit": 0
+  },
+  "Connections": [
+   {
+    "ID": 793976,
+    "ConnectionTypeID": 33,
+    "StatusTypeID": 50,
+    "LevelID": 3,
+    "PowerKW": 120,
+    "CurrentTypeID": 30,
+    "Quantity": 2
+   },
+   {
+    "ID": 793977,
+    "ConnectionTypeID": 33,
+    "StatusTypeID": 50,
+    "LevelID": 3,
+    "PowerKW": 120,
+    "CurrentTypeID": 30,
+    "Quantity": 2
+   }
+  ],
+  "NumberOfPoints": 2,
+  "StatusTypeID": 50,
+  "DateLastStatusUpdate": "2026-01-12T16:55:00Z",
+  "DataQualityLevel": 1,
+  "DateCreated": "2026-01-09T16:52:00Z",
+  "SubmissionStatusTypeID": 200
+ },
+ {
+  "IsRecentlyVerified": false,
+  "DateLastVerified": "2026-03-01T09:24:00Z",
+  "ID": 479436,
+  "UUID": "5414B181-48C3-48B0-B780-F63C13EF6334",
+  "DataProviderID": 1,
+  "UsageTypeID": 5,
+  "AddressInfo": {
+   "ID": 479825,
+   "Title": "Hindustan Petroleum Corporation Limited",
+   "AddressLine1": "Ground Floor, NH 18, Tata Baharagora Road, Kokpara",
+   "StateOrProvince": "Odisha",
+   "CountryID": 106,
+   "Latitude": 22.4498584,
+   "Longitude": 86.5950411,
+   "DistanceUnit": 0
+  },
+  "Connections": [
+   {
+    "ID": 805060,
+    "ConnectionTypeID": 0,
+    "StatusTypeID": 50,
+    "PowerKW": 0,
+    "Quantity": 1
+   }
+  ],
+  "NumberOfPoints": 1,
+  "GeneralComments": "Network: Other. Google Place ID: ChIJVxSp8peNHToRWfTbNO4rzWk",
+  "StatusTypeID": 50,
+  "DateLastStatusUpdate": "2026-03-01T09:24:00Z",
+  "DataQualityLevel": 1,
+  "DateCreated": "2026-02-28T08:13:00Z",
+  "SubmissionStatusTypeID": 200
+ },
+ {
+  "IsRecentlyVerified": true,
+  "DateLastVerified": "2026-09-19T10:39:00Z",
+  "ID": 509422,
+  "UUID": "84A0F605-70B0-482E-96F2-0A64CB4EF978",
+  "DataProviderID": 1,
+  "OperatorID": 1,
+  "UsageTypeID": 6,
+  "AddressInfo": {
+   "ID": 509811,
+   "Title": "Narketpally - Addanki - Medarametla Road",
+   "AddressLine1": "Narketpally - Addanki - Medarametla Road",
+   "Town": "MIRYALGUDA",
+   "StateOrProvince": "Telangana",
+   "Postcode": "508207",
+   "CountryID": 106,
+   "Latitude": 16.890620274310365,
+   "Longitude": 79.56120562803494,
+   "DistanceUnit": 0
+  },
+  "Connections": [
+   {
+    "ID": 876893,
+    "ConnectionTypeID": 0,
+    "StatusTypeID": 50,
+    "LevelID": 3,
+    "PowerKW": 180,
+    "CurrentTypeID": 30,
+    "Quantity": 2
+   },
+   {
+    "ID": 876894,
+    "ConnectionTypeID": 0,
+    "StatusTypeID": 50,
+    "LevelID": 3,
+    "PowerKW": 120,
+    "CurrentTypeID": 30,
+    "Quantity": 2
+   },
+   {
+    "ID": 876895,
+    "ConnectionTypeID": 0,
+    "StatusTypeID": 50,
+    "LevelID": 3,
+    "PowerKW": 60,
+    "CurrentTypeID": 30,
+    "Quantity": 2
+   }
+  ],
+  "NumberOfPoints": 6,
+  "StatusTypeID": 50,
+  "DateLastStatusUpdate": "2026-09-19T10:39:00Z",
+  "DataQualityLevel": 1,
+  "DateCreated": "2026-09-16T10:37:00Z",
+  "SubmissionStatusTypeID": 200
+ },
+ {
+  "IsRecentlyVerified": true,
+  "DateLastVerified": "2026-12-04T04:20:00Z",
+  "ID": 514454,
+  "UUID": "5329298D-4891-41FA-A2A3-8B1ADFD34FF7",
+  "DataProviderID": 115,
+  "DataProvidersReference": "dc82f87e-ad74-45a3-9194-9e688e969fcc",
+  "OperatorID": 4044,
+  "UsageTypeID": 4,
+  "AddressInfo": {
+   "ID": 514843,
+   "Title": "EVee Buddy | Siena Village | Munnar",
+   "AddressLine1": "Chinnakanal",
+   "Town": "Munnar",
+   "Postcode": "685613",
+   "CountryID": 106,
+   "Latitude": 10.04178,
+   "Longitude": 77.177703,
+   "DistanceUnit": 0
+  },
+  "Connections": [
+   {
+    "ID": 888618,
+    "ConnectionTypeID": 25,
+    "Reference": "1",
+    "StatusTypeID": 100,
+    "LevelID": 2,
+    "Amps": 32,
+    "Voltage": 230,
+    "PowerKW": 7,
+    "CurrentTypeID": 10,
+    "Quantity": 1
+   }
+  ],
+  "StatusTypeID": 100,
+  "DateLastStatusUpdate": "2026-12-04T04:20:00Z",
+  "DataQualityLevel": 1,
+  "DateCreated": "2026-11-12T04:21:00Z",
+  "SubmissionStatusTypeID": 200
+ },
+ {
+  "IsRecentlyVerified": false,
+  "DateLastVerified": "2025-06-16T12:41:00Z",
+  "ID": 313952,
+  "UUID": "7DD7B11F-D107-4AFD-9455-186FF9CD81C8",
+  "DataProviderID": 1,
+  "OperatorID": 3436,
+  "UsageTypeID": 4,
+  "UsageCost": "21/kWh",
+  "AddressInfo": {
+   "ID": 314341,
+   "Title": "Gokulam Galleria Mall - Tata Power",
+   "AddressLine1": "Mavoor Road",
+   "AddressLine2": "Arayidathu Palam",
+   "Town": "Kozhikode",
+   "StateOrProvince": "Kerala",
+   "Postcode": "673004",
+   "CountryID": 106,
+   "Latitude": 11.258465133509901,
+   "Longitude": 75.79290611849729,
+   "DistanceUnit": 0
+  },
+  "Connections": [
+   {
+    "ID": 604577,
+    "ConnectionTypeID": 33,
+    "StatusTypeID": 50,
+    "LevelID": 3,
+    "PowerKW": 25,
+    "CurrentTypeID": 30,
+    "Quantity": 1
+   },
+   {
+    "ID": 604578,
+    "ConnectionTypeID": 1040,
+    "StatusTypeID": 50,
+    "PowerKW": 3.3,
+    "CurrentTypeID": 30,
+    "Quantity": 3
+   },
+   {
+    "ID": 604579,
+    "ConnectionTypeID": 1036,
+    "StatusTypeID": 50,
+    "LevelID": 2,
+    "PowerKW": 7.4,
+    "CurrentTypeID": 20,
+    "Quantity": 1
+   }
+  ],
+  "NumberOfPoints": 5,
+  "StatusTypeID": 50,
+  "DateLastStatusUpdate": "2025-06-16T12:41:00Z",
+  "DataQualityLevel": 1,
+  "DateCreated": "2025-06-16T12:41:00Z",
+  "SubmissionStatusTypeID": 200
+ },
+ {
+  "IsRecentlyVerified": true,
+  "DateLastVerified": "2026-10-03T04:57:00Z",
+  "ID": 510821,
+  "UUID": "0DC86679-BF17-4212-8DCB-E7B865CC5C1B",
+  "DataProviderID": 1,
+  "OperatorID": 1,
+  "UsageTypeID": 4,
+  "AddressInfo": {
+   "ID": 511210,
+   "Title": "Nilkanth EV Charging Station - ChargeJet",
+   "AddressLine1": "Plot No. 5503/2 Vatva GIDC, cross Road, Phase IV, , Ahmedabad, Gujarat, 382445, India",
+   "AddressLine2": "Plot No. 5503/2 Vatva GIDC, cross Road, Phase IV, , Ahmedabad, Gujarat, 382445, India",
+   "Town": "Ahmedabad",
+   "StateOrProvince": "Gujarat",
+   "Postcode": "382445",
+   "CountryID": 106,
+   "Latitude": 23.7593343,
+   "Longitude": 53.3224671,
+   "DistanceUnit": 0
+  },
+  "Connections": [
+   {
+    "ID": 880048,
+    "ConnectionTypeID": 0,
+    "StatusTypeID": 50,
+    "LevelID": 3,
+    "PowerKW": 160,
+    "CurrentTypeID": 30,
+    "Quantity": 3
+   }
+  ],
+  "NumberOfPoints": 1,
+  "StatusTypeID": 50,
+  "DateLastStatusUpdate": "2026-10-03T04:57:00Z",
+  "DataQualityLevel": 1,
+  "DateCreated": "2026-09-30T04:52:00Z",
+  "SubmissionStatusTypeID": 200
+ },
+ {
+  "IsRecentlyVerified": false,
+  "DateLastVerified": "2025-11-14T06:24:00Z",
+  "ID": 464531,
+  "UUID": "760D23EA-58E4-4D10-9C2A-DED4D9FCF558",
+  "DataProviderID": 1,
+  "OperatorID": 1242,
+  "UsageTypeID": 1,
+  "UsageCost": "20 rs",
+  "AddressInfo": {
+   "ID": 464920,
+   "Title": "GLIDA JANESHWAR MISHRA PARK ",
+   "AddressLine1": "Gomti Nagar, Lucknow, Uttar Pradesh, 226010, India",
+   "Town": "LUCKNOW",
+   "StateOrProvince": "UTTAR PRADESH ",
+   "Postcode": "226010",
+   "CountryID": 106,
+   "Latitude": 26.837999215582457,
+   "Longitude": 80.98672704173009,
+   "DistanceUnit": 0
+  },
+  "Connections": [
+   {
+    "ID": 782163,
+    "ConnectionTypeID": 33,
+    "StatusTypeID": 50,
+    "LevelID": 3,
+    "PowerKW": 1200,
+    "CurrentTypeID": 30,
+    "Quantity": 9
+   }
+  ],
+  "NumberOfPoints": 2,
+  "StatusTypeID": 50,
+  "DateLastStatusUpdate": "2025-11-14T06:24:00Z",
+  "DataQualityLevel": 1,
+  "DateCreated": "2025-11-10T11:49:00Z",
+  "SubmissionStatusTypeID": 200
+ }
+]
