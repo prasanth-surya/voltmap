@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -235,5 +236,66 @@ func TestReferenceLists(t *testing.T) {
 	ops, err := st.Operators(ctx)
 	if err != nil || len(ops) == 0 {
 		t.Fatalf("operators = %v, %v", ops, err)
+	}
+}
+
+func TestStationStatusAndEvidence(t *testing.T) {
+	pool := testdb.Open(t)
+	ids := seedAndamans(t, pool)
+	ctx := context.Background()
+	st := store.New(pool)
+
+	verified := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	listed := time.Date(2025, 10, 26, 0, 0, 0, 0, time.UTC)
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO station_status (station_id, summary, confidence, last_known, last_signal_at, last_source, signal_count)
+		  VALUES ($1, 'likely_working', 0.9, 'working', $2, 'ocm', 2)`, []any{ids["Aberdeen Bazaar"], verified}},
+		{`INSERT INTO station_status (station_id, summary, last_known, last_signal_at, last_source, signal_count)
+		  VALUES ($1, 'unknown', 'working', $2, 'bee', 1)`, []any{ids["Haddo Jetty"], listed}},
+		{`INSERT INTO status_signals (station_id, kind, status, source, observed_at) VALUES ($1, 'listing', 'working', 'bee', $2)`,
+			[]any{ids["Aberdeen Bazaar"], listed}},
+		{`INSERT INTO status_signals (station_id, kind, status, source, note, observed_at) VALUES ($1, 'verified', 'working', 'ocm', 'Checked', $2)`,
+			[]any{ids["Aberdeen Bazaar"], verified}},
+	} {
+		if _, err := pool.Exec(ctx, q.sql, q.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	all, _, err := st.Stations(ctx, store.StationFilter{BBox: andamans})
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]store.StationSummary{}
+	for _, s := range all {
+		by[s.Name] = s
+	}
+	if a := by["Aberdeen Bazaar"]; a.Status != "likely_working" || a.LastKnown == nil || *a.LastKnown != "working" {
+		t.Errorf("Aberdeen Bazaar status %q last known %v", a.Status, a.LastKnown)
+	}
+	if h := by["Haddo Jetty"]; h.Status != "unknown" || h.LastKnown == nil || *h.LastKnown != "working" {
+		t.Errorf("Haddo Jetty status %q last known %v", h.Status, h.LastKnown)
+	}
+	if j := by["Junglighat"]; j.Status != "unknown" || j.LastKnown != nil {
+		t.Errorf("a station never swept should read unknown, got %q %v", j.Status, j.LastKnown)
+	}
+
+	working, _, err := st.Stations(ctx, store.StationFilter{BBox: andamans, Status: "likely_working"})
+	if err != nil || len(working) != 1 || working[0].Name != "Aberdeen Bazaar" {
+		t.Errorf("working filter = %v, %v", names(working), err)
+	}
+
+	d, err := st.Station(ctx, ids["Aberdeen Bazaar"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Status.Summary != "likely_working" || d.Status.Confidence < 0.89 || d.Status.LastSource == nil || *d.Status.LastSource != "ocm" {
+		t.Errorf("detail status = %+v", d.Status)
+	}
+	if len(d.Evidence) != 2 || d.Evidence[0].Source != "ocm" || d.Evidence[0].Note != "Checked" || d.Evidence[1].Kind != "listing" {
+		t.Errorf("evidence = %+v, want OCM's check first", d.Evidence)
 	}
 }

@@ -29,6 +29,7 @@ type StationFilter struct {
 	Operator        string   // operator slug
 	Access          string
 	IncludeInactive bool
+	Status          string // a station_status summary, such as likely_working
 	Cursor          string // the next cursor from the previous page
 	Limit           int
 }
@@ -59,6 +60,8 @@ type StationSummary struct {
 	Active    bool         `json:"active"`
 	MaxKW     *float64     `json:"max_kw"`
 	Types     []string     `json:"types"`
+	Status    string       `json:"status"`     // likely_working, likely_broken or unknown
+	LastKnown *string      `json:"last_known"` // the newest evidence's status
 	DistanceM *float64     `json:"distance_m,omitempty"`
 }
 
@@ -89,7 +92,26 @@ type Station struct {
 	Quality    float64      `json:"quality"`
 	UpdatedAt  time.Time    `json:"updated_at"`
 	// When a source last changed what it says about the station.
-	SourceUpdatedAt *time.Time `json:"source_updated_at"`
+	SourceUpdatedAt *time.Time    `json:"source_updated_at"`
+	Status          StationStatus `json:"status"`
+	Evidence        []Evidence    `json:"evidence"` // newest first
+}
+
+type StationStatus struct {
+	Summary      string     `json:"summary"`
+	Confidence   float64    `json:"confidence"`
+	LastKnown    *string    `json:"last_known"`
+	LastSignalAt *time.Time `json:"last_signal_at"`
+	LastSource   *string    `json:"last_source"`
+}
+
+// Evidence is one signal behind a station's status.
+type Evidence struct {
+	Source     string    `json:"source"`
+	Kind       string    `json:"kind"`
+	Status     string    `json:"status"`
+	Note       string    `json:"note,omitempty"`
+	ObservedAt time.Time `json:"observed_at"`
 }
 
 // summaryColumns and summaryJoins are shared by the list and near queries.
@@ -98,11 +120,13 @@ const summaryColumns = `
 	coalesce(s.city, ''), s.lat, s.lon, s.access, s.is_active,
 	(SELECT max(c.power_kw)::float8 FROM connectors c WHERE c.station_id = s.id),
 	array(SELECT c.type_code FROM connectors c JOIN connector_types t ON t.code = c.type_code
-	      WHERE c.station_id = s.id GROUP BY c.type_code, t.sort_order ORDER BY t.sort_order)`
+	      WHERE c.station_id = s.id GROUP BY c.type_code, t.sort_order ORDER BY t.sort_order),
+	coalesce(ss.summary, 'unknown'), ss.last_known`
 
 const summaryJoins = `
 	FROM stations s
-	LEFT JOIN operators o ON o.id = s.operator_id`
+	LEFT JOIN operators o ON o.id = s.operator_id
+	LEFT JOIN station_status ss ON ss.station_id = s.id`
 
 // connectorMatch is true when the station has one connector meeting both
 // the type list ($types) and the minimum power ($min_kw).
@@ -123,7 +147,7 @@ func (s *Store) Stations(ctx context.Context, f StationFilter) ([]StationSummary
 		"min_lon": f.BBox.MinLon, "min_lat": f.BBox.MinLat,
 		"max_lon": f.BBox.MaxLon, "max_lat": f.BBox.MaxLat,
 		"types": nonNil(f.Types), "min_kw": f.MinKW,
-		"operator": f.Operator, "access": f.Access,
+		"operator": f.Operator, "access": f.Access, "status": f.Status,
 		"inactive": f.IncludeInactive, "cursor": f.Cursor, "limit": limit + 1,
 	}
 	rows, err := s.db.Query(ctx, `SELECT`+summaryColumns+summaryJoins+`
@@ -132,6 +156,7 @@ func (s *Store) Stations(ctx context.Context, f StationFilter) ([]StationSummary
 		  AND (@inactive OR s.is_active)
 		  AND (@operator = '' OR o.slug = @operator)
 		  AND (@access = '' OR s.access = @access)
+		  AND (@status = '' OR coalesce(ss.summary, 'unknown') = @status)
 		  AND (@cursor = '' OR s.id > @cursor::uuid)
 		  AND`+connectorMatch+`
 		ORDER BY s.id
@@ -192,13 +217,17 @@ func (s *Store) Station(ctx context.Context, idOrSlug string) (Station, error) {
 		       coalesce(s.address, ''), coalesce(s.city, ''), coalesce(s.state, ''), coalesce(s.pincode, ''),
 		       s.lat, s.lon, s.access, coalesce(s.fee_text, ''), s.is_active, s.quality, s.updated_at,
 		       s.last_source_update,
-		       array(SELECT DISTINCT r.source FROM source_records r WHERE r.station_id = s.id ORDER BY 1)
-		FROM stations s LEFT JOIN operators o ON o.id = s.operator_id
+		       array(SELECT DISTINCT r.source FROM source_records r WHERE r.station_id = s.id ORDER BY 1),
+		       coalesce(ss.summary, 'unknown'), coalesce(ss.confidence, 0), ss.last_known, ss.last_signal_at, ss.last_source
+		FROM stations s
+		LEFT JOIN operators o ON o.id = s.operator_id
+		LEFT JOIN station_status ss ON ss.station_id = s.id
 		WHERE s.merged_into IS NULL AND `+where, idOrSlug,
 	).Scan(&st.ID, &st.Slug, &st.Name, &opSlug, &opName,
 		&st.Address, &st.City, &st.State, &st.Pincode,
 		&st.Lat, &st.Lon, &st.Access, &st.FeeText, &st.Active, &st.Quality, &st.UpdatedAt,
-		&st.SourceUpdatedAt, &st.Sources)
+		&st.SourceUpdatedAt, &st.Sources,
+		&st.Status.Summary, &st.Status.Confidence, &st.Status.LastKnown, &st.Status.LastSignalAt, &st.Status.LastSource)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Station{}, ErrNotFound
 	}
@@ -220,13 +249,26 @@ func (s *Store) Station(ctx context.Context, idOrSlug string) (Station, error) {
 		err := row.Scan(&c.ID, &c.Type, &c.PowerKW, &c.Quantity, &c.Current)
 		return c, err
 	})
+	if err != nil {
+		return Station{}, err
+	}
+
+	rows, err = s.db.Query(ctx, `
+		SELECT source, kind, status, coalesce(note, ''), observed_at
+		FROM status_signals WHERE station_id = $1
+		ORDER BY observed_at DESC LIMIT 20`, st.ID)
+	if err != nil {
+		return Station{}, err
+	}
+	st.Evidence, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Evidence])
 	return st, err
 }
 
 func summaryDest(st *StationSummary) []any {
 	st.Operator = &OperatorRef{}
 	return []any{&st.ID, &st.Slug, &st.Name, &st.Operator.Slug, &st.Operator.Name,
-		&st.City, &st.Lat, &st.Lon, &st.Access, &st.Active, &st.MaxKW, &st.Types}
+		&st.City, &st.Lat, &st.Lon, &st.Access, &st.Active, &st.MaxKW, &st.Types,
+		&st.Status, &st.LastKnown}
 }
 
 func scanSummary(row pgx.CollectableRow) (StationSummary, error) {

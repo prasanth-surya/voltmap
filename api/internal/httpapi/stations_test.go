@@ -94,6 +94,11 @@ func TestListStations(t *testing.T) {
 		t.Errorf("filtered = %+v", body.Stations)
 	}
 
+	get(t, h, "/v1/stations?bbox="+lakshadweep+"&status=likely_working", http.StatusOK, &body)
+	if len(body.Stations) != 0 {
+		t.Errorf("status filter kept %d stations nobody has confirmed", len(body.Stations))
+	}
+
 	get(t, h, "/v1/stations?bbox="+lakshadweep+"&limit=1", http.StatusOK, &body)
 	if len(body.Stations) != 1 || body.NextCursor == nil {
 		t.Fatalf("first page: %d stations, next %v", len(body.Stations), body.NextCursor)
@@ -116,6 +121,7 @@ func TestListStationsValidation(t *testing.T) {
 		{"bbox=" + lakshadweep + "&access=everyone", "access"},
 		{"bbox=" + lakshadweep + "&limit=100000", "limit"},
 		{"bbox=" + lakshadweep + "&cursor=abc", "cursor"},
+		{"bbox=" + lakshadweep + "&status=fine", "status"},
 	}
 	for _, c := range cases {
 		var body errorBody

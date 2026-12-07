@@ -8,6 +8,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/prasanth-surya/voltmap/api/internal/sources"
+	"github.com/prasanth-surya/voltmap/api/internal/status"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
 )
 
@@ -30,6 +31,7 @@ func (h stationHandlers) list(w http.ResponseWriter, r *http.Request) {
 		Operator:        q.match("operator", slugRe, "must be an operator slug"),
 		Access:          q.oneOf("access", sources.AccessPublic, sources.AccessRestricted, sources.AccessPrivate, sources.AccessUnknown),
 		IncludeInactive: q.bool("include_inactive"),
+		Status:          q.oneOf("status", status.LikelyWorking, status.LikelyBroken, status.Unknown),
 		Cursor:          q.match("cursor", uuidRe, "must be a next_cursor from an earlier page"),
 		Limit:           q.int("limit", 1000, 1, 5000),
 	}
