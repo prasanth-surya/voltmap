@@ -50,7 +50,7 @@ func TestFetchMapsStations(t *testing.T) {
 		conns                       []conn
 	}{
 		{"evs_ab43cebc2f", "Tata Power", "Port Blair",
-			"Gennext Motors , Pahargaon, Ground Floor New, Pahargaon, Port Blair, Andaman And Nicobar Islands 744103",
+			"Gennext Motors, Pahargaon, Ground Floor New, Pahargaon, Port Blair, Andaman And Nicobar Islands 744103",
 			[]conn{{"ccs2", 25, 1, "dc"}}},
 		{"evs_e5f9f07c3b", "BPCL", "Agnampudi", "AGANAMPUDI, NEAR TOLL GATE, NH-5",
 			[]conn{{"type2", 7, 1, "ac"}, {"ccs2", 60, 1, "dc"}, {"ccs2", 60, 1, "dc"}}},
@@ -98,5 +98,18 @@ func TestFetchMapsStations(t *testing.T) {
 func TestFetchMissingFile(t *testing.T) {
 	if _, err := New("testdata/nope.json", snapshot).Fetch(context.Background(), nil); err == nil {
 		t.Error("no error for a missing file")
+	}
+}
+
+func TestCleanAddress(t *testing.T) {
+	cases := map[string]string{
+		"20,Outer Ring Road,Btm Layout,Bengaluru": "20, Outer Ring Road, Btm Layout, Bengaluru",
+		"Gennext Motors , Pahargaon":              "Gennext Motors, Pahargaon",
+		"AGANAMPUDI, NEAR TOLL GATE, NH-5, , City=AGNAMPUDI, District=VISAKHAPATNAM, State=Andhra Pradesh": "AGANAMPUDI, NEAR TOLL GATE, NH-5",
+	}
+	for in, want := range cases {
+		if got := cleanAddress(in); got != want {
+			t.Errorf("cleanAddress(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

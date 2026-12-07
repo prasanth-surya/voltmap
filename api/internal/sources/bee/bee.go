@@ -128,13 +128,14 @@ var standards = map[string]string{
 
 var (
 	// BPCL rows end with ", City=…, District=…, State=…".
-	bpclTail   = regexp.MustCompile(`,?\s*City=.*$`)
-	emptyParts = regexp.MustCompile(`(\s*,\s*)+,`)
+	bpclTail = regexp.MustCompile(`,?\s*City=.*$`)
+	commas   = regexp.MustCompile(`\s*,[\s,]*`)
 )
 
+// cleanAddress drops BPCL's key=value tail and writes every comma as ", ".
 func cleanAddress(a string) string {
 	a = bpclTail.ReplaceAllString(a, "")
-	a = emptyParts.ReplaceAllString(a, ",")
+	a = commas.ReplaceAllString(a, ", ")
 	return strings.Trim(strings.TrimSpace(a), ", ")
 }
 
