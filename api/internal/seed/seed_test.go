@@ -1,10 +1,11 @@
-package main
+package seed_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/prasanth-surya/voltmap/api/internal/canon"
+	"github.com/prasanth-surya/voltmap/api/internal/seed"
 	"github.com/prasanth-surya/voltmap/api/internal/testdb"
 )
 
@@ -12,10 +13,10 @@ func TestSeedIsRepeatable(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	for range 2 {
-		if _, err := seedConnectorTypes(ctx, pool); err != nil {
+		if _, err := seed.ConnectorTypes(ctx, pool); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := seedOperators(ctx, pool); err != nil {
+		if _, err := seed.Operators(ctx, pool); err != nil {
 			t.Fatal(err)
 		}
 	}

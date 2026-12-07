@@ -10,11 +10,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 
+	"github.com/prasanth-surya/voltmap/api/internal/seed"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
 	"github.com/prasanth-surya/voltmap/api/migrations"
 )
 
-// Open connects to TEST_DATABASE_URL and brings its schema up to date.
+// Open connects to TEST_DATABASE_URL, brings its schema up to date and
+// loads the reference data.
 func Open(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
@@ -35,6 +37,9 @@ func Open(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := seed.All(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
 	return pool
