@@ -49,6 +49,29 @@ Results:
 | Stations with at least one connector of known power | 15,997 (97%) |
 | Active stations with a 50 kW or faster connector | 5,088 |
 
+## Working status
+
+No open source in India says, live, whether a charger works. What the sources do say becomes dated evidence, and the status engine (`api/internal/status`) weighs it by kind and age:
+
+| Evidence | Where it comes from | Weight | Fades over |
+|---|---|---|---|
+| Driver check-in | Open Charge Map check-ins ("charged successfully", "failed to charge") | 0.6 | about 2 months |
+| Confirmed | Open Charge Map's last verification of the status; OSM `check_date` | 0.5 | about 4 months |
+| Listing | The BEE list's date; an OSM element's last edit | 0.3 | about 8 months |
+
+Weights decay exponentially. Confidence is the margin between working and not-working evidence over all of it, scaled down when little weight is left, so contradicting evidence reads as unknown. A station needs 0.4 to be called working or not working; below that the map shows what the newest evidence said and when.
+
+Active stations on 7 December 2026:
+
+| | |
+|---|---|
+| Working (confirmed in the last few months) | 59 |
+| Listed as working (newest evidence older than that) | 15,978 |
+| Last reported not working | 12 |
+| No information | 446 |
+
+The "no information" stations are OSM listings; their last-edit dates fill in once the next OSM import succeeds. Driver reports, and Delhi's live feed, are the next sources of status.
+
 ## Known gaps
 
 - 1,325 of 31,014 charge points (4%) have an unknown plug type, all from Open Charge Map listings and OSM capacity tags.
