@@ -12,6 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/rs/zerolog"
+
+	"github.com/prasanth-surya/voltmap/api/internal/store"
 )
 
 // Pinger is the part of the database pool the health checks need.
@@ -19,7 +21,7 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-func NewRouter(log zerolog.Logger, db Pinger) http.Handler {
+func NewRouter(log zerolog.Logger, db Pinger, st *store.Store) http.Handler {
 	r := chi.NewRouter()
 	r.Use(requestID)
 	r.Use(requestLogger(log))
@@ -37,6 +39,15 @@ func NewRouter(log zerolog.Logger, db Pinger) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	})
+
+	h := stationHandlers{log: log, store: st}
+	r.Route("/v1", func(r chi.Router) {
+		r.Get("/stations", h.list)
+		r.Get("/stations/near", h.near)
+		r.Get("/stations/{id}", h.get)
+		r.Get("/connector-types", h.connectorTypes)
+		r.Get("/operators", h.operators)
 	})
 	return r
 }
