@@ -38,3 +38,13 @@ const sourceNames: Record<string, string> = {
 export function formatSource(s: string): string {
   return sourceNames[s] ?? s;
 }
+
+// formatPlace writes "address · town, state · pincode", leaving out any
+// part the address already contains (BEE addresses carry all of them).
+export function formatPlace(p: { address?: string; city?: string; state?: string; pincode?: string }): string {
+  const address = p.address ?? "";
+  const has = (part?: string) => !!part && address.toLowerCase().includes(part.toLowerCase());
+  const town = [p.city, p.state].filter((x) => x && !has(x)).join(", ");
+  const pincode = p.pincode && !has(p.pincode) ? p.pincode : "";
+  return [address, town, pincode].filter(Boolean).join(" · ");
+}

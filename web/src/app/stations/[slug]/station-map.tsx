@@ -4,16 +4,17 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import { loadMapLibre, MAP_STYLES } from "@/lib/maplibre";
-import { SPEED_COLORS, type Speed } from "@/lib/speed";
+import { STATUS_COLORS, type DisplayStatus } from "@/lib/status";
 
 // A small still map that shows where the station is.
-export function StationMap({ lat, lon, speed, name }: { lat: number; lon: number; speed: Speed; name: string }) {
+export function StationMap({ lat, lon, status, name }: { lat: number; lon: number; status: DisplayStatus; name: string }) {
   const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
     let map: MapLibreMap | undefined;
     const theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    const c = STATUS_COLORS[theme];
 
     (async () => {
       const maplibregl = await loadMapLibre();
@@ -43,9 +44,16 @@ export function StationMap({ lat, lon, speed, name }: { lat: number; lon: number
           source: "station",
           paint: {
             "circle-radius": 9,
-            "circle-color": SPEED_COLORS[theme][speed],
+            "circle-color": status === "working" ? c.ok : status === "broken" ? c.bad : c.ring,
             "circle-stroke-width": 3,
-            "circle-stroke-color": theme === "dark" ? "#111722" : "#ffffff",
+            "circle-stroke-color":
+              status === "working" || status === "broken"
+                ? c.halo
+                : status === "listed"
+                  ? c.ok
+                  : status === "last_broken"
+                    ? c.bad
+                    : c.grey,
           },
         });
       });
@@ -55,7 +63,7 @@ export function StationMap({ lat, lon, speed, name }: { lat: number; lon: number
       cancelled = true;
       map?.remove();
     };
-  }, [lat, lon, speed]);
+  }, [lat, lon, status]);
 
   return (
     <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-surface-2 md:aspect-square">

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fetchStation } from "@/lib/browser-api";
-import { ConnectorList, directionsURL, placeLine, StationFacts, StatusUnknown } from "@/components/station-parts";
+import { ConnectorList, directionsURL, EvidenceList, placeLine, StationFacts, StatusBlock } from "@/components/station-parts";
+import { formatAgo } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import { ArrowRightIcon, CloseIcon, DirectionsIcon } from "./icons";
 
@@ -106,7 +107,7 @@ function StationDetails({
       {place && <p className="mt-3 text-sm leading-relaxed">{place}</p>}
 
       <div className="mt-4">
-        <StatusUnknown />
+        <StatusBlock station={s} when={(iso) => formatAgo(iso)} />
       </div>
 
       <div className="mt-4 flex gap-2">
@@ -130,6 +131,13 @@ function StationDetails({
 
       <h3 className="mt-6 text-sm font-semibold">Connectors</h3>
       <ConnectorList station={s} types={connectorTypes} />
+
+      {s.evidence.length > 0 && (
+        <>
+          <h3 className="mt-6 text-sm font-semibold">What this is based on</h3>
+          <EvidenceList station={s} />
+        </>
+      )}
 
       <div className="mt-6">
         <StationFacts station={s} />

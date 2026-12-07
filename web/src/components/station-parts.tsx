@@ -1,17 +1,55 @@
 // Pieces of a station shown both in the map panel and on the station page.
 
-import { formatAccess, formatDate, formatPower, formatSource } from "@/lib/format";
+import { formatAccess, formatDate, formatPlace, formatPower, formatSource } from "@/lib/format";
+import { evidenceLine, statusHeadline, type DisplayStatus } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 
-export function StatusUnknown() {
+const marker: Record<DisplayStatus, string> = {
+  working: "bg-ok",
+  broken: "bg-bad",
+  listed: "border-2 border-ok",
+  last_broken: "border-2 border-bad",
+  none: "border-2 border-muted",
+};
+
+const tint: Record<DisplayStatus, string> = {
+  working: "bg-ok/10",
+  broken: "bg-bad/10",
+  listed: "bg-surface-2",
+  last_broken: "bg-surface-2",
+  none: "bg-surface-2",
+};
+
+// StatusBlock says whether the station works and how fresh that is. when
+// formats dates; see statusHeadline.
+export function StatusBlock({ station, when }: { station: Station; when: (iso: string) => string }) {
+  const h = statusHeadline(station.status, when);
   return (
-    <div className="flex items-center gap-2.5 rounded-xl bg-surface-2 px-3.5 py-3">
-      <span className="size-3 shrink-0 rounded-full border-2 border-muted" aria-hidden="true" />
-      <p className="text-sm">
-        <span className="font-medium">Status not known yet.</span>{" "}
-        <span className="text-muted">No driver reports so far.</span>
-      </p>
+    <div className={`flex gap-3 rounded-xl px-3.5 py-3 ${tint[h.state]}`} role="status">
+      <span className={`mt-1 size-3 shrink-0 rounded-full ${marker[h.state]}`} aria-hidden="true" />
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold">{h.title}</p>
+        <p className="mt-0.5 text-muted">{h.detail}</p>
+      </div>
     </div>
+  );
+}
+
+// EvidenceList shows what the status is based on, newest first.
+export function EvidenceList({ station, limit = 4 }: { station: Station; limit?: number }) {
+  const items = station.evidence.slice(0, limit);
+  if (items.length === 0) return null;
+  return (
+    <ul className="mt-2 space-y-1.5 text-sm">
+      {items.map((e, i) => (
+        <li key={i} className="flex justify-between gap-4">
+          <span className="min-w-0">{evidenceLine(e)}</span>
+          <time dateTime={e.observed_at} className="shrink-0 text-muted tabular-nums">
+            {formatDate(e.observed_at)}
+          </time>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -63,7 +101,7 @@ export function StationFacts({ station: s }: { station: Station }) {
 }
 
 export function placeLine(s: Station): string {
-  return [s.address, [s.city, s.state].filter(Boolean).join(", "), s.pincode].filter(Boolean).join(" · ");
+  return formatPlace(s);
 }
 
 export function directionsURL(s: { lat: number; lon: number }): string {

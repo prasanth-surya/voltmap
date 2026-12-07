@@ -5,7 +5,8 @@ import type { FeatureCollection } from "geojson";
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { loadMapLibre, MAP_STYLES as STYLES } from "@/lib/maplibre";
-import { SPEED_COLORS, speedClass } from "@/lib/speed";
+import { speedClass } from "@/lib/speed";
+import { displayStatus, STATUS_COLORS } from "@/lib/status";
 import type { StationSummary } from "@/lib/types";
 
 const CLUSTER = {
@@ -39,13 +40,18 @@ function toGeoJSON(stations: StationSummary[]): FeatureCollection {
     features: stations.map((s) => ({
       type: "Feature",
       geometry: { type: "Point", coordinates: [s.lon, s.lat] },
-      properties: { slug: s.slug, name: s.name, speed: speedClass(s) },
+      properties: {
+        slug: s.slug,
+        name: s.name,
+        fast: speedClass(s) === "fast",
+        display: displayStatus(s.status, s.last_known),
+      },
     })),
   };
 }
 
 function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, selected: string | null) {
-  const c = SPEED_COLORS[theme];
+  const c = STATUS_COLORS[theme];
   const k = CLUSTER[theme];
   map.addSource("stations", {
     type: "geojson",
@@ -80,23 +86,33 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
     },
     paint: { "text-color": k.text },
   });
+  // Colour says whether it works: filled when the evidence is recent, a
+  // ring when it is old or missing. Size says speed: 50 kW and up is larger.
   map.addLayer({
     id: "station-points",
     type: "circle",
     source: "stations",
     filter: ["!", ["has", "point_count"]],
+    layout: {
+      "circle-sort-key": ["match", ["get", "display"], "working", 4, "broken", 3, "last_broken", 2, "listed", 1, 0],
+    },
     paint: {
-      "circle-color": [
+      "circle-color": ["match", ["get", "display"], "working", c.ok, "broken", c.bad, c.ring],
+      "circle-stroke-color": [
         "match",
-        ["get", "speed"],
-        "fast", c.fast,
-        "dc", c.dc,
-        "ac", c.ac,
-        c.unknown,
+        ["get", "display"],
+        ["working", "broken"], c.halo,
+        "listed", c.ok,
+        "last_broken", c.bad,
+        c.grey,
       ],
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 4.5, 10, 6, 15, 9],
-      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 12, 2],
-      "circle-stroke-color": k.halo,
+      "circle-stroke-width": ["match", ["get", "display"], ["working", "broken"], 1.5, 2.25],
+      "circle-radius": [
+        "interpolate", ["linear"], ["zoom"],
+        5, ["case", ["get", "fast"], 5.5, 4],
+        10, ["case", ["get", "fast"], 7.5, 5.5],
+        15, ["case", ["get", "fast"], 11, 8],
+      ],
     },
   });
   map.addLayer({
@@ -105,7 +121,7 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
     source: "stations",
     filter: ["==", ["get", "slug"], selected ?? ""],
     paint: {
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 9, 10, 11, 15, 15],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 10, 10, 12, 15, 16],
       "circle-color": "transparent",
       "circle-stroke-width": 3,
       "circle-stroke-color": k.fill,

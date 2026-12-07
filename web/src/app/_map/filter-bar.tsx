@@ -55,6 +55,16 @@ export function FilterBar({ filters, onChange, operators, count, state, onRetry 
         >
           More{moreActive > 0 && <span className="text-muted"> · {moreActive}</span>}
         </button>
+        <button
+          type="button"
+          aria-pressed={filters.working}
+          onClick={() => onChange({ ...filters, working: !filters.working })}
+          className={`h-8 shrink-0 rounded-full border px-3 text-[13px] font-medium transition-colors duration-150 ${
+            filters.working ? "border-ok bg-ok text-white dark:text-bg" : "border-border bg-card text-fg hover:border-fg/30"
+          }`}
+        >
+          Working
+        </button>
         {FILTER_TYPES.map((t) => {
           const on = filters.types.includes(t.code);
           return (

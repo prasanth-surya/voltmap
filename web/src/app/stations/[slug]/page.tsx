@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowRightIcon, DirectionsIcon } from "@/app/_map/icons";
-import { ConnectorList, directionsURL, placeLine, StationFacts, StatusUnknown } from "@/components/station-parts";
+import { ConnectorList, directionsURL, EvidenceList, placeLine, StationFacts, StatusBlock } from "@/components/station-parts";
 import { getConnectorTypes, getStation } from "@/lib/api";
-import { formatPower } from "@/lib/format";
-import { speedClass } from "@/lib/speed";
+import { formatDate, formatPower } from "@/lib/format";
+import { displayStatus } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import { StationMap } from "./station-map";
 
@@ -57,7 +57,6 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
   const [s, types] = await Promise.all([getStation(slug), getConnectorTypes()]);
   if (!s) notFound();
   const place = placeLine(s);
-  const summary = { types: s.connectors.map((c) => c.type), max_kw: maxPower(s) };
 
   // On a phone the map and Directions come straight after the address; on
   // a wide screen they sit in a column beside the details.
@@ -73,7 +72,7 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
       </div>
 
       <aside className="flex flex-col gap-3 [grid-area:side] md:row-span-2">
-        <StationMap lat={s.lat} lon={s.lon} speed={speedClass(summary)} name={s.name} />
+        <StationMap lat={s.lat} lon={s.lon} status={displayStatus(s.status.summary, s.status.last_known)} name={s.name} />
         <a
           href={directionsURL(s)}
           target="_blank"
@@ -93,10 +92,17 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
       </aside>
 
       <div className="[grid-area:body] md:-mt-2">
-        <StatusUnknown />
+        <StatusBlock station={s} when={formatDate} />
 
         <h2 className="mt-8 text-sm font-semibold">Connectors</h2>
         <ConnectorList station={s} types={types} />
+
+        {s.evidence.length > 0 && (
+          <>
+            <h2 className="mt-8 text-sm font-semibold">What this is based on</h2>
+            <EvidenceList station={s} limit={10} />
+          </>
+        )}
 
         <div className="mt-8">
           <StationFacts station={s} />
@@ -104,11 +110,6 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
       </div>
     </div>
   );
-}
-
-function maxPower(s: Station): number | null {
-  const kws = s.connectors.map((c) => c.power_kw).filter((k): k is number => k !== null);
-  return kws.length ? Math.max(...kws) : null;
 }
 
 function StationSkeleton() {
