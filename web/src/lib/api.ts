@@ -1,3 +1,6 @@
+import { cacheLife } from "next/cache";
+import type { ConnectorType, Station } from "./types";
+
 export type ApiHealth =
   | { api: "up"; database: "connected" | "unreachable"; latencyMs: number }
   | { api: "down" };
@@ -20,4 +23,27 @@ export async function getApiHealth(): Promise<ApiHealth> {
   } catch {
     return { api: "down" };
   }
+}
+
+function apiBase() {
+  return process.env.API_URL ?? "http://localhost:8080";
+}
+
+// getStation is cached for a few minutes: station data changes when an
+// import runs, not per request. It returns null for an unknown station.
+export async function getStation(idOrSlug: string): Promise<Station | null> {
+  "use cache";
+  cacheLife("minutes");
+  const res = await fetch(`${apiBase()}/v1/stations/${encodeURIComponent(idOrSlug)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`station ${idOrSlug}: HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function getConnectorTypes(): Promise<ConnectorType[]> {
+  "use cache";
+  cacheLife("hours");
+  const res = await fetch(`${apiBase()}/v1/connector-types`);
+  if (!res.ok) throw new Error(`connector types: HTTP ${res.status}`);
+  return (await res.json()).connector_types;
 }

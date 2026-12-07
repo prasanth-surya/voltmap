@@ -5,7 +5,9 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+# The public address, e.g. https://voltmap.example; link previews need it.
+ARG SITE_URL
+ENV NEXT_TELEMETRY_DISABLED=1 SITE_URL=$SITE_URL
 RUN pnpm build
 
 FROM node:22-alpine

@@ -39,6 +39,7 @@ jobs:
           context: ${{ matrix.app }}
           platforms: linux/arm64
           push: true
+          build-args: SITE_URL=${{ vars.SITE_URL }}
           tags: |
             ghcr.io/${{ github.repository_owner }}/voltmap-${{ matrix.app }}:${{ github.event.workflow_run.head_sha }}
             ghcr.io/${{ github.repository_owner }}/voltmap-${{ matrix.app }}:latest

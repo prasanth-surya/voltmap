@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fetchStation } from "@/lib/browser-api";
-import { formatAccess, formatDate, formatPower, formatSource } from "@/lib/format";
+import { ConnectorList, directionsURL, placeLine, StationFacts, StatusUnknown } from "@/components/station-parts";
 import type { ConnectorType, Station } from "@/lib/types";
 import { ArrowRightIcon, CloseIcon, DirectionsIcon } from "./icons";
 
@@ -91,11 +91,7 @@ function StationDetails({
   connectorTypes: ConnectorType[];
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }) {
-  const typeName = (code: string) => connectorTypes.find((t) => t.code === code)?.name ?? code;
-  const place = [s.address, [s.city, s.state].filter(Boolean).join(", "), s.pincode]
-    .filter(Boolean)
-    .join(" · ");
-  const directions = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`;
+  const place = placeLine(s);
 
   return (
     <>
@@ -109,17 +105,13 @@ function StationDetails({
       {s.operator && <p className="mt-0.5 text-sm text-muted">{s.operator.name}</p>}
       {place && <p className="mt-3 text-sm leading-relaxed">{place}</p>}
 
-      <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-surface-2 px-3.5 py-3">
-        <span className="size-3 shrink-0 rounded-full border-2 border-muted" aria-hidden="true" />
-        <p className="text-sm">
-          <span className="font-medium">Status not known yet.</span>{" "}
-          <span className="text-muted">No driver reports so far.</span>
-        </p>
+      <div className="mt-4">
+        <StatusUnknown />
       </div>
 
       <div className="mt-4 flex gap-2">
         <a
-          href={directions}
+          href={directionsURL(s)}
           target="_blank"
           rel="noreferrer"
           className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-medium text-accent-fg transition-opacity duration-150 hover:opacity-90"
@@ -137,44 +129,11 @@ function StationDetails({
       </div>
 
       <h3 className="mt-6 text-sm font-semibold">Connectors</h3>
-      {s.connectors.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">No connector details listed.</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border rounded-xl border border-border">
-          {s.connectors.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">{typeName(c.type)}</p>
-                <p className="text-xs text-muted">
-                  {c.current === "unknown" ? "Current not listed" : c.current.toUpperCase()}
-                </p>
-              </div>
-              <p className="shrink-0 text-right text-sm tabular-nums">
-                {formatPower(c.power_kw)}
-                {c.quantity > 1 && <span className="text-muted"> × {c.quantity}</span>}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ConnectorList station={s} types={connectorTypes} />
 
-      <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        <dt className="text-muted">Access</dt>
-        <dd>{formatAccess(s.access)}</dd>
-        {s.fee_text && (
-          <>
-            <dt className="text-muted">Cost</dt>
-            <dd className="break-words">{s.fee_text}</dd>
-          </>
-        )}
-        <dt className="text-muted">Source</dt>
-        <dd>
-          {s.sources.map(formatSource).join(", ")}
-          {s.source_updated_at && (
-            <span className="text-muted">, last updated {formatDate(s.source_updated_at)}</span>
-          )}
-        </dd>
-      </dl>
+      <div className="mt-6">
+        <StationFacts station={s} />
+      </div>
     </>
   );
 }

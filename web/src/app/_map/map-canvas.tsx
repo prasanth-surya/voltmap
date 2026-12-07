@@ -4,13 +4,9 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection } from "geojson";
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { loadMapLibre, MAP_STYLES as STYLES } from "@/lib/maplibre";
 import { SPEED_COLORS, speedClass } from "@/lib/speed";
 import type { StationSummary } from "@/lib/types";
-
-const STYLES = {
-  light: "https://tiles.openfreemap.org/styles/positron",
-  dark: "https://tiles.openfreemap.org/styles/dark",
-};
 
 const CLUSTER = {
   light: { fill: "#262e3d", text: "#ffffff", halo: "#ffffff" },
@@ -136,11 +132,8 @@ export function MapCanvas({ stations, selected, onSelect, panelOpen }: Props) {
     let theme: Theme = media.matches ? "dark" : "light";
 
     (async () => {
-      const maplibregl = await import("maplibre-gl");
+      const maplibregl = await loadMapLibre();
       if (cancelled || !container.current) return;
-      // MapLibre looks for its worker beside its own bundle, which a bundler
-      // moves; point it at the copy the bundler emits instead.
-      maplibregl.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
       const m = new maplibregl.Map({
         container: container.current,
         style: STYLES[theme],
