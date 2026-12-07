@@ -23,6 +23,7 @@ import (
 	"github.com/prasanth-surya/voltmap/api/internal/importer"
 	"github.com/prasanth-surya/voltmap/api/internal/sources"
 	"github.com/prasanth-surya/voltmap/api/internal/sources/ocm"
+	"github.com/prasanth-surya/voltmap/api/internal/sources/osm"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
 )
 
@@ -34,7 +35,7 @@ func main() {
 }
 
 func run() error {
-	name := flag.String("source", "", "source to import: ocm")
+	name := flag.String("source", "", "source to import: ocm or osm")
 	full := flag.Bool("full", false, "fetch everything, not just changes since the last run")
 	rebuild := flag.Bool("rebuild", false, "rebuild every station from its source records")
 	flag.Parse()
@@ -110,6 +111,8 @@ func newSource(name string, cfg config.Config) (sources.Source, error) {
 			return nil, errors.New("OCM_API_KEY is required for -source ocm")
 		}
 		return ocm.New(cfg.OCMAPIKey), nil
+	case "osm":
+		return osm.New(cfg.OverpassURL, cfg.OverpassUserAgent), nil
 	}
 	return nil, fmt.Errorf("unknown source %q", name)
 }

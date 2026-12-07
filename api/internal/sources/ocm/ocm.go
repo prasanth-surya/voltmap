@@ -22,7 +22,6 @@ const (
 	// India has about 2,000 stations on OCM; a full response this size
 	// means the country outgrew one request and we would miss stations.
 	maxResults = 20000
-	maxBackoff = 15 * time.Minute
 )
 
 type Client struct {
@@ -86,23 +85,9 @@ func (c *Client) Fetch(ctx context.Context, since *time.Time) ([]sources.RawStat
 }
 
 func (c *Client) get(ctx context.Context, path string, q url.Values, v any) error {
-	wait := c.Backoff
-	for attempt := 0; ; attempt++ {
-		status, err := c.getOnce(ctx, path, q, v)
-		if err != nil || status == http.StatusOK {
-			return err
-		}
-		herr := &sources.HTTPError{Status: status, URL: c.BaseURL + path}
-		if !retryable(status) || attempt >= c.Retries {
-			return herr
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(wait):
-		}
-		wait = min(wait*2, maxBackoff)
-	}
+	return sources.Retry(ctx, c.BaseURL+path, c.Backoff, c.Retries, func() (int, error) {
+		return c.getOnce(ctx, path, q, v)
+	})
 }
 
 func (c *Client) getOnce(ctx context.Context, path string, q url.Values, v any) (int, error) {
@@ -128,10 +113,6 @@ func (c *Client) getOnce(ctx context.Context, path string, q url.Values, v any) 
 		return 0, fmt.Errorf("ocm: decode %s: %w", path, err)
 	}
 	return http.StatusOK, nil
-}
-
-func retryable(status int) bool {
-	return status == http.StatusTooManyRequests || status >= 500
 }
 
 type referenceData struct {

@@ -48,3 +48,17 @@ func TestLoadSourceKeys(t *testing.T) {
 		t.Errorf("OCMAPIKey = %q", c.OCMAPIKey)
 	}
 }
+
+func TestLoadOverpassDefaults(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/voltmap")
+	t.Setenv("OVERPASS_URL", "")
+	t.Setenv("OVERPASS_USER_AGENT", "")
+
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !strings.HasPrefix(c.OverpassURL, "https://") || c.OverpassUserAgent == "" {
+		t.Errorf("overpass defaults: %q, %q", c.OverpassURL, c.OverpassUserAgent)
+	}
+}

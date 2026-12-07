@@ -39,6 +39,49 @@ func TestFromOCM(t *testing.T) {
 	}
 }
 
+func TestFromOSM(t *testing.T) {
+	tests := []struct {
+		socket string
+		power  *float64
+		want   string
+	}{
+		{"type2_combo", kw(60), CCS2},
+		{"ccs2", nil, CCS2},
+		{"ccs", kw(24), CCS2},
+		{"type2", kw(22), Type2},
+		{"type2_cable", kw(22), Type2},
+		{"chademo", kw(50), CHAdeMO},
+		{"gb_dc", kw(15), BharatDC001},
+		{"gb_dc", kw(60), GBTDC},
+		{"bharat_dc001", nil, BharatDC001},
+		{"bharat_ac001", kw(3.3), BharatAC001},
+		{"cee_blue", kw(3.3), BharatAC001},
+		{"bs546", kw(3.3), Socket15A},
+		{"bs1363", nil, Socket15A},
+		{"type1", kw(7.2), Type1},
+		{"tesla_supercharger", kw(150), Proprietary},
+		{"type7", kw(3.3), Unknown}, // not an OSM socket; mappers use it for Ather's scooter plug
+		{"multi", nil, Unknown},
+	}
+	for _, tt := range tests {
+		if got := FromOSM(tt.socket, tt.power); got != tt.want {
+			t.Errorf("FromOSM(%q) = %q, want %q", tt.socket, got, tt.want)
+		}
+	}
+}
+
+func TestCurrentOf(t *testing.T) {
+	for code, want := range map[string]string{
+		CCS2: "dc", CHAdeMO: "dc", BharatDC001: "dc", GBTDC: "dc",
+		Type2: "ac", BharatAC001: "ac", Socket15A: "ac", Type1: "ac",
+		Proprietary: "unknown", Unknown: "unknown",
+	} {
+		if got := CurrentOf(code); got != want {
+			t.Errorf("CurrentOf(%q) = %q, want %q", code, got, want)
+		}
+	}
+}
+
 func TestCleanPower(t *testing.T) {
 	tests := []struct {
 		name string

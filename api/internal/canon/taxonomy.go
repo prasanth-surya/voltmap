@@ -51,6 +51,36 @@ func FromOCM(typeID int, powerKW *float64) string {
 	}
 }
 
+// FromOSM maps an OpenStreetMap socket key, the part after "socket:", to a
+// taxonomy code. GB/T DC follows the same power rule as FromOCM.
+func FromOSM(socket string, powerKW *float64) string {
+	switch socket {
+	case "type2_combo", "ccs2", "ccs":
+		return CCS2
+	case "type2", "type2_cable":
+		return Type2
+	case "chademo":
+		return CHAdeMO
+	case "gb_dc":
+		if powerKW != nil && *powerKW > bharatDCMaxKW {
+			return GBTDC
+		}
+		return BharatDC001
+	case "bharat_dc001":
+		return BharatDC001
+	case "bharat_ac001", "cee_blue":
+		return BharatAC001
+	case "bs546", "bs1363", "type_d", "schuko":
+		return Socket15A
+	case "type1":
+		return Type1
+	case "tesla_supercharger", "tesla_destination", "tesla_standard", "nacs":
+		return Proprietary
+	default:
+		return Unknown
+	}
+}
+
 // maxKW is the highest believable rating per type. Sources contain typos
 // such as a 1,000,000 kW Type 2 socket; those ratings are dropped, not capped.
 var maxKW = map[string]float64{
@@ -81,4 +111,16 @@ func CleanPower(code string, kw *float64) *float64 {
 	}
 	v := math.Round(*kw*10) / 10
 	return &v
+}
+
+// CurrentOf says whether a connector type is AC or DC, for sources that
+// do not say.
+func CurrentOf(code string) string {
+	switch code {
+	case CCS2, CHAdeMO, BharatDC001, GBTDC:
+		return "dc"
+	case Type2, BharatAC001, Socket15A, Type1:
+		return "ac"
+	}
+	return "unknown"
 }

@@ -16,6 +16,11 @@ type Config struct {
 	LogLevel    string
 
 	OCMAPIKey string // Open Charge Map; only the importer needs it
+
+	// The main overpass-api.de server asks automated jobs to go elsewhere,
+	// so the default is another public instance.
+	OverpassURL       string
+	OverpassUserAgent string // Overpass servers refuse Go's default
 }
 
 // Load reads the environment and reports every problem at once, so a bad
@@ -27,6 +32,9 @@ func Load() (Config, error) {
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		LogLevel:    getenv("LOG_LEVEL", "info"),
 		OCMAPIKey:   os.Getenv("OCM_API_KEY"),
+
+		OverpassURL:       getenv("OVERPASS_URL", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"),
+		OverpassUserAgent: getenv("OVERPASS_USER_AGENT", "charger-import/1.0"),
 	}
 
 	var problems []string

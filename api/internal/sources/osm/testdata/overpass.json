@@ -1,0 +1,205 @@
+{
+ "version": 0.6,
+ "generator": "Overpass API 0.7.62.4 2390de5a",
+ "elements": [
+  {
+   "type": "node",
+   "id": 9780694390,
+   "lat": 11.5193364,
+   "lon": 77.9350619,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "capacity": "50",
+    "name": "Zeon Charging station",
+    "operator": "Zeon Network",
+    "socket:chademo": "yes",
+    "socket:chademo:output": "50 kW",
+    "socket:type2_combo": "yes",
+    "socket:type2_combo:output": "50 kW"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12090459397,
+   "lat": 11.3718054,
+   "lon": 77.647312,
+   "tags": {
+    "amenity": "charging_station",
+    "authentication:app": "yes",
+    "authentication:contactless": "yes",
+    "brand": "Zeon Charging",
+    "capacity": "8",
+    "level": "0",
+    "motorcar": "yes",
+    "operator": "Zeon",
+    "socket": "type2_combo",
+    "socket:bs546": "1",
+    "socket:bs546:current": "16",
+    "socket:bs546:output": "3.3 kW",
+    "socket:bs546:voltage": "230",
+    "socket:type2": "1",
+    "socket:type2:output": "22 kW",
+    "socket:type2_combo": "2;2;2",
+    "socket:type2_combo:output": "120 kW;90 kW;60 kW"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13624573647,
+   "lat": 28.5564985,
+   "lon": 77.2326653,
+   "tags": {
+    "amenity": "charging_station",
+    "authentication:nfc": "yes",
+    "brand": "EESL",
+    "capacity": "1",
+    "fee": "yes",
+    "level": "-1",
+    "motorcar": "yes",
+    "socket:chademo": "1",
+    "socket:chademo:output": "60",
+    "socket:type2": "1",
+    "socket:type2:output": "22",
+    "socket:type2_combo": "1",
+    "socket:type2_combo:output": "60"
+   }
+  },
+  {
+   "type": "node",
+   "id": 10609400587,
+   "lat": 26.4783538,
+   "lon": 80.3149431,
+   "tags": {
+    "amenity": "charging_station",
+    "brand": "Electriva",
+    "charging_station:output": "60 kW",
+    "fee": "yes",
+    "website": "https://electriva.in"
+   }
+  },
+  {
+   "type": "way",
+   "id": 858680571,
+   "center": {
+    "lat": 34.0382201,
+    "lon": 74.8770646
+   },
+   "tags": {
+    "amenity": "charging_station",
+    "building": "ground_station",
+    "bus": "yes",
+    "name": "E bus Depot",
+    "operator": "smart city srinagar",
+    "place": "bus depot",
+    "public_transport": "station"
+   }
+  },
+  {
+   "type": "node",
+   "id": 7083796927,
+   "lat": 28.6350123,
+   "lon": 77.2197325,
+   "tags": {
+    "amenity": "charging_station",
+    "charging_station:battery_swapping": "yes"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9740697395,
+   "lat": 31.2197083,
+   "lon": 75.7769537,
+   "tags": {
+    "amenity": "charging_station",
+    "bicycle": "yes",
+    "motorcar": "no"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12596454002,
+   "lat": 25.2815281,
+   "lon": 83.0032971,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "brand": "ather grid",
+    "capacity": "3",
+    "charge": "1 INR",
+    "operator": "Ather energy",
+    "payment:upi": "yes",
+    "socket:type7": "1",
+    "socket:type7:output": "3 kW"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8919501650,
+   "lat": 11.6828829,
+   "lon": 78.1260507,
+   "tags": {
+    "access": "customers",
+    "amenity": "charging_station",
+    "capacity": "25",
+    "name": "Tata Motors True Sai Works FC",
+    "operator": "Tata Power EZ Charge"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9956542246,
+   "lat": 11.4925016,
+   "lon": 78.1536802,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "capacity": "50",
+    "charging_station:output": "50kw",
+    "fee": "no",
+    "name": "Zeon Charging Station",
+    "operator": "Zeon Network",
+    "socket:type2": "yes",
+    "socket:type2:output": "43kW"
+   }
+  },
+  {
+   "type": "node",
+   "id": 6116153836,
+   "lat": 18.567214,
+   "lon": 73.7719864,
+   "tags": {
+    "amenity": "charging_station",
+    "brand": "PowerUP"
+   }
+  },
+  {
+   "type": "node",
+   "id": 10137291010,
+   "lat": 12.9069204,
+   "lon": 78.9619166,
+   "tags": {
+    "address": "HOTEL ARYAAS, NH-4, Veppangal, Pallikonda, Tamil Nadu 635809",
+    "amenity": "charging_station",
+    "capacity": "50",
+    "name": "Zeon Charging",
+    "operator": "Zeon Network",
+    "socket:type2": "50kw"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1221529119,
+   "center": {
+    "lat": 18.4571766,
+    "lon": 73.8053923
+   },
+   "tags": {
+    "amenity": "charging_station",
+    "name": "Shell EV Charging Station",
+    "operator": "Shell",
+    "operator:wikidata": "Q110716465"
+   }
+  }
+ ]
+}
