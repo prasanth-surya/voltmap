@@ -4,7 +4,7 @@ export
 COMPOSE_DEV := docker compose -f deploy/compose.dev.yml
 COMPOSE_FULL := docker compose --env-file .env -f deploy/compose.yml -f deploy/compose.local.yml
 
-.PHONY: db db-down db-shell api web test up down seed import migrate migrate-down migrate-status migrate-new
+.PHONY: db db-down db-shell api web test up down seed import rebuild migrate migrate-down migrate-status migrate-new
 
 db:
 	$(COMPOSE_DEV) up -d --wait
@@ -31,6 +31,9 @@ seed:
 SRC ?= ocm
 import:
 	cd api && go run ./cmd/import -source $(SRC) $(if $(FULL),-full)
+
+rebuild:
+	cd api && go run ./cmd/import -rebuild
 
 migrate:
 	cd api && go run ./cmd/migrate up
