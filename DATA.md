@@ -55,13 +55,14 @@ Each field comes from the highest-ranked source that has a value: Open Charge Ma
 
 ## Working status
 
-No open source in India says, live, whether a charger works. What the sources do say becomes dated evidence:
+No open source in India says, live, whether a charger works. What the sources say, and what drivers tell Voltmap, becomes dated evidence:
 
 | Evidence | Where it comes from | Weight | Time constant |
 |---|---|---|---|
 | Driver check-in | Open Charge Map check-ins ("charged successfully", "failed to charge") | 0.6 | 60 days |
 | Confirmation | Open Charge Map's last verification; OSM `check_date` | 0.5 | 120 days |
-| Listing | The BEE list's date; an OSM element's last edit | 0.15 | 240 days |
+| Driver report | Voltmap's "Tried charging here?", each phone's latest report | 0.18 | 21 days |
+| Listing | The BEE list's date; an OSM element's last edit | 0 | |
 
 The status engine (`api/internal/status`) adds up each side, with each item fading exponentially from the day it was made:
 
@@ -71,17 +72,33 @@ B = Σ not-working evidence, the same way
 confidence = |W − B| / (W + B) × min(1, (W + B) / 0.5)
 ```
 
-A station is called working, or not working, when confidence reaches 0.4. Below that the map shows what the newest evidence said and when. Contradicting evidence cancels out, and a listing alone never reaches 0.4: being on a list, or a mapper editing a node, is not a confirmation.
+A station is called working, or not working, when confidence reaches 0.4. Below that the map shows what the newest evidence said and when. Contradicting evidence cancels out.
+
+A listing weighs nothing: being on a list, or a mapper editing a node, is not a confirmation. It only supplies the date shown when nothing newer exists. One driver report is worth 0.36, under the bar, because reports are anonymous; two from different phones are worth 0.72 and stay above 0.4 for about twelve days. A report can also back up an older confirmation that has faded on its own.
+
+The API recomputes every station's status each hour, so evidence fades without waiting for an import.
 
 Active stations on 7 December 2026:
 
 | Map | Meaning | Stations |
 |---|---|---|
-| Working | confirmed in the last few months | 82 |
-| Not confirmed | only listings, or confirmations older than that | 16,388 |
+| Working | confirmed in the last few months | 71 |
+| Not confirmed | only listings, or confirmations older than that | 16,399 |
 | Last reported not working | the newest evidence says it failed, but it is old | 12 |
 
-Most stations can't be called working from open data alone. That needs driver reports, which Voltmap does not collect yet, or live operator feeds.
+Most stations can't be called working from open data alone. Driver reports are how that changes; live operator feeds would be the other way.
+
+## Driver reports
+
+A driver says whether the charger worked. If it didn't, they can say why: charger off or offline, app or payment failed, plug or cable damaged, or something else. There is no free text, so there is nothing to moderate.
+
+There are no accounts. The browser makes a random id and keeps it in local storage. The API stores an HMAC-SHA256 of that id and of the address the report came from (IPv6 cut to its /64), keyed with `REPORT_SECRET`. The address hash is cleared after two days. No name, location or raw address is stored.
+
+- Only each phone's latest report on a station counts, so changing your mind replaces your report rather than adding one.
+- A report can be undone for an hour.
+- Limits: 10 reports an hour and 30 a day from one phone; 60 an hour and 300 a day from one network, since mobile networks put many people behind one address; 6 a day from one phone on one station. Undone reports still count.
+
+Someone who clears their browser storage gets a new id, so the network limits are what stop one person from marking a city broken. They slow that down but cannot prevent it.
 
 ## Running the imports
 
@@ -96,3 +113,4 @@ Every import ends by rebuilding the stations it touched and recomputing every st
 - 1,325 of 30,998 charge points (4%) have an unknown plug type, from Open Charge Map listings and OSM capacity tags.
 - Open Charge Map's incremental API does not report deleted listings, so a removed station stays until a full import.
 - The BEE list is from October 2025, and BEE publishes a new one irregularly.
+- Anonymous reports can be gamed by someone with many phones and networks. The weights keep any one report from deciding a station.
