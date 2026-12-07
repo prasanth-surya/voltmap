@@ -48,6 +48,22 @@
   --font-sans: var(--font-anek), ui-sans-serif, system-ui, sans-serif;
 }
 
+@theme {
+  /* A battery charging: empty, then one segment at a time, then a beat
+     full before it starts again. */
+  --animate-charge: charge 2.4s infinite;
+  @keyframes charge {
+    0% {
+      clip-path: inset(0 100% 0 0);
+      animation-timing-function: steps(4, jump-end);
+    }
+    75%,
+    100% {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+}
+
 body {
   background: var(--bg);
   color: var(--fg);

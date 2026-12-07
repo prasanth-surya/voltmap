@@ -144,7 +144,7 @@ function StationDetails({
       {place && <p className="mt-3 text-sm leading-relaxed">{place}</p>}
 
       <div className="mt-4 flex gap-2">
-        <DirectionsLink to={s} className={`${button} flex-1 bg-fg text-bg hover:bg-fg/85`}>
+        <DirectionsLink to={s} name={s.name} className={`${button} flex-1 bg-fg text-bg hover:bg-fg/85`}>
           <DirectionsIcon className="size-[18px]" />
           Directions
         </DirectionsLink>

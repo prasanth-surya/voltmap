@@ -13,9 +13,16 @@ function subscribe(onChange: () => void) {
   return () => m.removeEventListener("change", onChange);
 }
 
-export function DirectionsLink({ to, className, children }: { to: LatLon; className?: string; children: React.ReactNode }) {
+type Props = {
+  to: LatLon;
+  name?: string; // shown while /directions finds the driver
+  className?: string;
+  children: React.ReactNode;
+};
+
+export function DirectionsLink({ to, name, className, children }: Props) {
   const onComputer = useSyncExternalStore(subscribe, () => window.matchMedia(computer).matches, () => false);
-  const href = onComputer ? directionsPath({ lat: to.lat, lon: to.lon }) : googleDirections(to);
+  const href = onComputer ? directionsPath({ lat: to.lat, lon: to.lon }, name) : googleDirections(to);
   return (
     <a href={href} target="_blank" rel="noreferrer" className={className}>
       {children}

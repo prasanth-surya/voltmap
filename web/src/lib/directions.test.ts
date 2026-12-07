@@ -22,6 +22,11 @@ describe("parseTo", () => {
   it("reads the destination back from the directions page's address", () => {
     expect(parseTo(new URL(directionsPath(station), "https://x").searchParams.get("to"))).toEqual(station);
   });
+  it("carries the station's name for the page to show", () => {
+    const u = new URL(directionsPath(station, "Jio-bp pulse, Hebbal & Co"), "https://x");
+    expect(u.searchParams.get("name")).toBe("Jio-bp pulse, Hebbal & Co");
+    expect(parseTo(u.searchParams.get("to"))).toEqual(station);
+  });
   it.each([null, "", "13.08", "a,b", "91,77", "13,181", "13,77,1"])("rejects %j", (s) => {
     expect(parseTo(s)).toBeNull();
   });

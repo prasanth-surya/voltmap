@@ -92,7 +92,7 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
 
       <aside className="flex flex-col gap-3 [grid-area:side] md:row-span-2">
         <StationMap lat={s.lat} lon={s.lon} status={displayStatus(s.status.summary, s.status.last_known)} name={s.name} />
-        <DirectionsLink to={s} className={`${button} bg-fg text-bg hover:bg-fg/85`}>
+        <DirectionsLink to={s} name={s.name} className={`${button} bg-fg text-bg hover:bg-fg/85`}>
           <DirectionsIcon className="size-[18px]" />
           Directions
         </DirectionsLink>

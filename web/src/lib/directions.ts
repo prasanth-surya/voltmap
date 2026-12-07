@@ -16,8 +16,12 @@ export function googleDirections(to: LatLon, from?: LatLon): string {
   return `https://www.google.com/maps/dir/?${p}`;
 }
 
-export function directionsPath(to: LatLon): string {
-  return `/directions?to=${to.lat},${to.lon}`;
+// directionsPath is the /directions page for a station; the name is only
+// shown while the page finds the driver.
+export function directionsPath(to: LatLon, name?: string): string {
+  const p = new URLSearchParams({ to: `${to.lat},${to.lon}` });
+  if (name) p.set("name", name);
+  return `/directions?${p}`;
 }
 
 // parseTo reads the "to" parameter of /directions.

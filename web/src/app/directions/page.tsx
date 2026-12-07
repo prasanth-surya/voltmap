@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 // lib/directions.
 export default function DirectionsPage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-16">
+    <main className="grid min-h-dvh place-items-center px-6 py-16">
       <Suspense>
         <Finder />
       </Suspense>
