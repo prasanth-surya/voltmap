@@ -157,6 +157,8 @@ func station(e element) sources.RawStation {
 		FeeText:      fee(t),
 		Connectors:   connectors(t),
 		Evidence:     evidence(e),
+		// The element's last edit is when OSM last changed what it says.
+		SourceUpdated: e.Timestamp,
 	}
 }
 

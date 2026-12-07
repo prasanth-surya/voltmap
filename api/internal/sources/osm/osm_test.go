@@ -235,3 +235,14 @@ func TestWithoutMappers(t *testing.T) {
 		t.Errorf("timestamp lost: %s", got)
 	}
 }
+
+func TestStationLastEdit(t *testing.T) {
+	edited := time.Date(2025, 3, 4, 10, 0, 0, 0, time.UTC)
+	s := station(element{Type: "node", ID: 1, Timestamp: &edited, Tags: map[string]string{"amenity": "charging_station"}})
+	if s.SourceUpdated == nil || !s.SourceUpdated.Equal(edited) {
+		t.Errorf("SourceUpdated = %v, want the element's last edit", s.SourceUpdated)
+	}
+	if s := station(element{Type: "node", ID: 2, Tags: map[string]string{}}); s.SourceUpdated != nil {
+		t.Errorf("no timestamp gave SourceUpdated %v", s.SourceUpdated)
+	}
+}
