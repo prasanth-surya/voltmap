@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowRightIcon, DirectionsIcon } from "@/app/_map/icons";
+import { DirectionsLink } from "@/components/directions-link";
 import { ShareButton } from "@/components/share-button";
 import {
   ConnectorList,
-  directionsURL,
   EvidenceList,
   operatorLine,
   placeLine,
@@ -92,10 +92,10 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
 
       <aside className="flex flex-col gap-3 [grid-area:side] md:row-span-2">
         <StationMap lat={s.lat} lon={s.lon} status={displayStatus(s.status.summary, s.status.last_known)} name={s.name} />
-        <a href={directionsURL(s)} target="_blank" rel="noreferrer" className={`${button} bg-fg text-bg hover:bg-fg/85`}>
+        <DirectionsLink to={s} className={`${button} bg-fg text-bg hover:bg-fg/85`}>
           <DirectionsIcon className="size-[18px]" />
           Directions
-        </a>
+        </DirectionsLink>
         <div className="grid grid-cols-2 gap-2">
           <ShareButton title={s.name} path={`/stations/${s.slug}`} className={`${button} border border-border hover:bg-surface-2`} />
           <Link href={`/?station=${s.slug}#15/${s.lat}/${s.lon}`} className={`${button} border border-border hover:bg-surface-2`}>

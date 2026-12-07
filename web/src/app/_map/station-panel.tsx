@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { DirectionsLink } from "@/components/directions-link";
 import { ReportControl } from "@/components/report-control";
 import { ShareButton } from "@/components/share-button";
 import {
   ConnectorList,
-  directionsURL,
   EvidenceList,
   operatorLine,
   placeLine,
@@ -144,10 +144,10 @@ function StationDetails({
       {place && <p className="mt-3 text-sm leading-relaxed">{place}</p>}
 
       <div className="mt-4 flex gap-2">
-        <a href={directionsURL(s)} target="_blank" rel="noreferrer" className={`${button} flex-1 bg-fg text-bg hover:bg-fg/85`}>
+        <DirectionsLink to={s} className={`${button} flex-1 bg-fg text-bg hover:bg-fg/85`}>
           <DirectionsIcon className="size-[18px]" />
           Directions
-        </a>
+        </DirectionsLink>
         <ShareButton title={s.name} path={`/stations/${s.slug}`} className={`${button} border border-border hover:bg-surface-2`} />
       </div>
 

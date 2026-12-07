@@ -142,7 +142,3 @@ export function operatorLine(s: Station): string | null {
   if (!s.operator) return null;
   return s.name.toLowerCase().includes(s.operator.name.toLowerCase()) ? null : s.operator.name;
 }
-
-export function directionsURL(s: { lat: number; lon: number }): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`;
-}
