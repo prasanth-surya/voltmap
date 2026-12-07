@@ -22,9 +22,15 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  // Browser extensions (ColorZilla, Grammarly, Dark Reader) add attributes
+  // to <html> and <body> before React hydrates. suppressHydrationWarning
+  // ignores those two elements' own attributes only; mismatches inside
+  // the page are still reported.
   return (
-    <html lang="en" className={anek.variable}>
-      <body className="font-sans antialiased">{children}</body>
+    <html lang="en" className={anek.variable} suppressHydrationWarning>
+      <body className="font-sans antialiased" suppressHydrationWarning>
+        {children}
+      </body>
     </html>
   );
 }
