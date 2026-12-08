@@ -104,6 +104,27 @@ There are no accounts. The browser makes a random id and keeps it in local stora
 
 Someone who clears their browser storage gets a new id, so the network limits are what stop one person from marking a city broken. They slow that down but cannot prevent it.
 
+## Cars
+
+Voltmap lists 143 electric cars sold in India since 2016, from 24 makers: 88 on sale now, the rest older or fleet-only. Each record holds the car's plugs, its top DC and AC charging power, charge times and battery, and cites where each figure comes from. The list is `api/data/vehicles.json`.
+
+No open dataset covers Indian cars. [Open EV Data](https://github.com/OpenChargingCloud/open-ev-data), the main open list, stops in July 2020 and has no Tata, Mahindra or BYD; its updates moved into a paid API. So the list was researched by hand in December 2026:
+
+- The maker's Indian site, brochures, spec sheets and owner's manuals come first. The Indian motoring press (Autocar India, CarDekho, CarWale, ZigWheels and others) fills in only where the maker gives no figure. Where a maker names only the charger for a quoted time ("with a 60 kW charger"), that rating is the car's DC limit.
+- A second pass re-read every cited page for each car's plug, DC and AC power and battery: 532 fields. 480 matched the page word for word, 38 are empty because no source states them, and 14 were questioned. Four were corrected. Ten were not, because the alternative was a press-only figure, a figure worked out rather than stated, or a footnote BYD repeats word for word across models and that contradicts its own charge times.
+- Makers' own documents often disagree with each other, brochure against owner's manual or launch figures against later ones, so most records are rated low: 27 high (every charging figure from the maker, and consistent), 27 medium, 89 low. Each record's notes say what disagrees.
+- 46 cars, mostly imports, have sourced DC charging but no source names the plug. They are marked CCS2, the DC connector the [PM E-DRIVE guidelines](https://pmedrive.heavyindustries.gov.in/docs/policy_document/EV%20PCS%20operational%20guidelines_F.pdf) set for four-wheelers, and the app says so on the car.
+- 14 cars have no published DC limit. For them the app says the maker doesn't publish how fast the car charges, instead of showing the charger's power.
+- Left out: five cars no source gives a plug or charging figure for (two Maserati Folgore models, the DENZA Z9 GT, the 2021 MG ZS EV and BYD's discontinued eMax 7 Premium).
+
+### Which plugs fit a car
+
+- A car fits a station plug of the same standard: CCS2, Type 2, CHAdeMO.
+- Bharat AC-001 sockets are [industrial IEC 60309 outlets](https://www.eai.in/blog/2020/02/bharat-charging-infrastructure-in-india-standards-and-specification-summary-for-bharat-ac001-charger.html). They fit the fleet cars built for them; a Type 2 car would need an adapter cable, so they don't count.
+- Bharat DC-001 chargers use the [GB/T connector](https://www.eai.in/blog/2020/02/bharat-charging-infrastructure-in-india-standards-and-specification-summary-for-bharat-dc001-charge.html), so the early fleet cars with a GB/T inlet (the first Tata Tigor EVs, the Mahindra e-Verito) fit them. Full-voltage GB/T fast chargers are left out, as these 72 V cars may not work on them.
+- A car whose portable charger works from a 15 A household socket fits a 15 A socket.
+- The speed shown for a car is the lower of the plug's power and the car's limit for that current.
+
 ## Running the imports
 
 - Open Charge Map needs a free API key in `OCM_API_KEY`.

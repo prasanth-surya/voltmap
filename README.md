@@ -12,6 +12,7 @@ Open lists of India's public chargers hold about 16,500 stations a car can use, 
 - **How fresh each status is.** Filled green: confirmed working in the last few months (71 stations). Green ring: confirmed in the past year. Grey ring: over a year ago. Faint ring: nobody has ever confirmed it, which is 14,472 of the 16,482. Red with a cross: reported not working. Larger pins charge at 50 kW or more.
 - **Why, for each station.** The panel lists the evidence with its source and date, and links to the station on Open Charge Map or OpenStreetMap, where anyone can fix the listing.
 - **Driver reports.** "Tried charging here?" sits under every status: one tap if it worked, two if it didn't, with what went wrong. One report shows in the panel; a second from another phone marks the station. A report can be undone for an hour.
+- **Your car.** Choose from 143 electric cars sold in India since 2016, and the map keeps only the chargers your car can plug into. Each station then says how fast your car charges there: the charger's power or the car's limit, whichever is lower. Every figure links to its source.
 - **Filters and a nearby list** for plug type, power, operator and "working only", sorted by distance from you or the map centre.
 
 ![All of India: stations confirmed recently or in the past year in green; listings nobody has confirmed fade into grey](docs/images/india.jpg)
@@ -24,6 +25,7 @@ Open lists of India's public chargers hold about 16,500 stations a car can use, 
 - **The matcher** scores nearby records on distance, operator, name similarity and plugs. Confident matches merge; uncertain ones go to a review queue instead of being guessed.
 - **The status engine** weighs each piece of evidence by kind and age, and runs again every hour as evidence fades. A listing, however official, is never a confirmation. The formula and every number are in [DATA.md](DATA.md).
 - **Reports** are anonymous. The browser keeps a random id; the API stores a keyed hash of it, and of the network for two days, to count each phone once and to rate-limit.
+- **The car list** was researched from makers' sites, brochures and owner's manuals, then checked a second time against every cited page. How, and what disagrees, is in [DATA.md](DATA.md#cars).
 - **The API** is Go (chi, pgx) on PostgreSQL 16 with PostGIS. The map loads all stations as compact points, about 320 KB compressed.
 - **The web app** is Next.js 16 with MapLibre GL and OpenFreeMap tiles. Station pages are server-rendered, with link previews.
 - **Deployment:** GitHub Actions builds ARM Docker images, and Docker Compose runs them behind Caddy on one small VM.
