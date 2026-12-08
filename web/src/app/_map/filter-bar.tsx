@@ -4,7 +4,8 @@ import { useState } from "react";
 import { emptyFilters, hasFilters, POWER_STEPS, type Filters } from "@/lib/filters";
 import { formatCount, formatDistance } from "@/lib/format";
 import type { Operator } from "@/lib/types";
-import { CheckIcon, ListIcon } from "./icons";
+import { carName, type Vehicle } from "@/lib/vehicles";
+import { CarIcon, CheckIcon, ListIcon } from "./icons";
 
 export type LoadState = "loading" | "ready" | "error";
 
@@ -34,6 +35,8 @@ type Props = {
   state: LoadState;
   onRetry: () => void;
   onList: () => void;
+  car: Vehicle | null; // the driver's car, which decides the plugs
+  onCar: () => void; // open the car panel
 };
 
 const chip =
@@ -54,6 +57,8 @@ export function FilterBar({
   state,
   onRetry,
   onList,
+  car,
+  onCar,
 }: Props) {
   // On a phone, rare plugs, power and operator fold away so the map keeps
   // its room.
@@ -61,7 +66,7 @@ export function FilterBar({
   const folded =
     (filters.minKw ? 1 : 0) +
     (filters.operator ? 1 : 0) +
-    filters.types.filter((t) => RARE_TYPES.some((r) => r.code === t)).length;
+    (car ? 0 : filters.types.filter((t) => RARE_TYPES.some((r) => r.code === t)).length);
 
   const toggleType = (code: string) =>
     onChange({
@@ -111,6 +116,10 @@ export function FilterBar({
 
       <div className="relative mt-3">
         <div className="flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] md:flex-wrap md:overflow-visible">
+          <button type="button" onClick={onCar} className={`${chip} ${car ? chipOn : chipOff}`}>
+            <CarIcon className="size-[18px] md:size-4" />
+            {car ? carName(car) : "Your car"}
+          </button>
           <button
             type="button"
             aria-pressed={filters.working}
@@ -120,11 +129,16 @@ export function FilterBar({
             <CheckIcon className="size-4" />
             Working
           </button>
-          <span className="mx-0.5 w-px shrink-0 self-stretch bg-border" aria-hidden="true" />
-          <div role="group" aria-label="Plug" className="contents">
-            {COMMON_TYPES.map(typeChip)}
-            <span className="contents max-md:hidden">{RARE_TYPES.map(typeChip)}</span>
-          </div>
+          {/* A car decides the plugs, so the plug chips step aside. */}
+          {!car && (
+            <>
+              <span className="mx-0.5 w-px shrink-0 self-stretch bg-border" aria-hidden="true" />
+              <div role="group" aria-label="Plug" className="contents">
+                {COMMON_TYPES.map(typeChip)}
+                <span className="contents max-md:hidden">{RARE_TYPES.map(typeChip)}</span>
+              </div>
+            </>
+          )}
           <button
             type="button"
             aria-expanded={more}
@@ -139,9 +153,11 @@ export function FilterBar({
       </div>
 
       <div id="more-filters" className={`flex-wrap items-center gap-2 px-4 pt-2 md:flex ${more ? "flex" : "hidden"}`}>
-        <div role="group" aria-label="More plugs" className="flex w-full flex-wrap gap-1.5 md:hidden">
-          {RARE_TYPES.map(typeChip)}
-        </div>
+        {!car && (
+          <div role="group" aria-label="More plugs" className="flex w-full flex-wrap gap-1.5 md:hidden">
+            {RARE_TYPES.map(typeChip)}
+          </div>
+        )}
         <div role="group" aria-label="Minimum power" className="flex h-10 flex-1 rounded-lg bg-surface-2 p-0.5 md:h-8 md:flex-none">
           {POWER_STEPS.map((kw) => {
             const on = filters.minKw === kw;

@@ -83,3 +83,13 @@ export function ArrowLeftIcon(p: IconProps) {
     </Svg>
   );
 }
+
+export function CarIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M5.25 16.5H2.5v-4l3-4h8.5l3.5 3.5 3 .7a1.3 1.3 0 0 1 1 1.3v2.5h-2.75M8.75 16.5h6.5" />
+      <circle cx="7" cy="16.5" r="1.75" />
+      <circle cx="17" cy="16.5" r="1.75" />
+    </Svg>
+  );
+}

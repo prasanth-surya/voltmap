@@ -1,11 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchConnectorTypes, fetchOperators, fetchPoints } from "@/lib/browser-api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fetchConnectorTypes, fetchOperators, fetchPoints, fetchVehicles } from "@/lib/browser-api";
 import { emptyFilters, filtersToParams, parseFilters, pointsQuery, type Filters } from "@/lib/filters";
 import { nearestPoint } from "@/lib/geo";
 import type { ConnectorType, Operator, Point } from "@/lib/types";
+import { rememberCar, rememberedCar, type Vehicle, type VehicleList } from "@/lib/vehicles";
+import { CarPanel } from "./car-panel";
 import { FilterBar, type LoadState } from "./filter-bar";
 import { Legend } from "./legend";
 import { MapCanvas, type View } from "./map-canvas";
@@ -39,6 +41,9 @@ export function MapApp() {
   const [view, setView] = useState<View | null>(null);
   const [located, setLocated] = useState<{ lat: number; lon: number } | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  const [carOpen, setCarOpen] = useState(false);
+  const [cars, setCars] = useState<{ list: VehicleList | null; failed: boolean }>({ list: null, failed: false });
+  const [carAttempt, setCarAttempt] = useState(0);
 
   const query = pointsQuery(filters);
   const key = `${query}#${attempt}`;
@@ -57,6 +62,23 @@ export function MapApp() {
     fetchConnectorTypes().then(setConnectorTypes, () => {});
   }, []);
 
+  // The car list is about 60 KB, so it loads only for a driver who has a
+  // car or is choosing one.
+  const wantCars = carOpen || filters.car !== "";
+  useEffect(() => {
+    if (cars.list || !(wantCars || rememberedCar())) return;
+    let live = true;
+    fetchVehicles().then(
+      (list) => live && setCars({ list, failed: false }),
+      () => live && setCars({ list: null, failed: true }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [wantCars, carAttempt, cars.list]);
+  const car = cars.list?.vehicles.find((v) => v.id === filters.car) ?? null;
+  const typeName = useCallback((code: string) => connectorTypes.find((t) => t.code === code)?.name ?? code, [connectorTypes]);
+
   const state: LoadState = result.key !== key ? "loading" : result.failed ? "error" : "ready";
   const points = result.points;
   // Stations in view, and how many of all and of those are confirmed
@@ -74,15 +96,38 @@ export function MapApp() {
     [points, view, inView],
   );
 
-  const changeFilters = useCallback(
-    (f: Filters) => writeURL(filtersToParams(f, new URLSearchParams(window.location.search))),
-    [],
+  // The car is remembered for the next visit until the driver removes it
+  // or clears the filters.
+  const changeFilters = useCallback((f: Filters) => {
+    if (!f.car) rememberCar(null);
+    writeURL(filtersToParams(f, new URLSearchParams(window.location.search)));
+  }, []);
+  const chooseCar = useCallback(
+    (v: Vehicle) => {
+      rememberCar(v.id);
+      changeFilters({ ...filters, car: v.id, types: v.plugs });
+      setCarOpen(false);
+    },
+    [filters, changeFilters],
   );
+  const removeCar = useCallback(() => changeFilters({ ...filters, car: "", types: [] }), [filters, changeFilters]);
+
+  // A returning driver gets their car back, unless the link they followed
+  // already says which plugs or car to show.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !cars.list) return;
+    restored.current = true;
+    const id = rememberedCar();
+    const v = id ? cars.list.vehicles.find((c) => c.id === id) : undefined;
+    if (v && !filters.car && filters.types.length === 0) changeFilters({ ...filters, car: v.id, types: v.plugs });
+  }, [cars.list, filters, changeFilters]);
   const select = useCallback((slug: string) => {
     const p = new URLSearchParams(window.location.search);
     const opening = !p.has("station");
     p.set("station", slug);
     setListOpen(false);
+    setCarOpen(false);
     writeURL(p, opening);
   }, []);
   const close = useCallback(() => {
@@ -106,14 +151,14 @@ export function MapApp() {
       : null;
 
   return (
-    <main className="fixed inset-0 overflow-hidden bg-bg" data-panel={selected || listOpen ? "open" : undefined}>
+    <main className="fixed inset-0 overflow-hidden bg-bg" data-panel={selected || listOpen || carOpen ? "open" : undefined}>
       <MapCanvas
         points={points}
         selected={selected}
         onSelect={select}
         onLocate={onLocate}
         onView={setView}
-        panelOpen={selected !== null || listOpen}
+        panelOpen={selected !== null || listOpen || carOpen}
       />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 p-3 md:p-4">
@@ -129,7 +174,19 @@ export function MapApp() {
           onShowNearest={() => nearest && select(nearest.slug)}
           state={state}
           onRetry={() => setAttempt((n) => n + 1)}
-          onList={() => setListOpen((o) => !o)}
+          // One panel at a time: opening the list or the car panel closes
+          // an open station, which would otherwise sit in front of it.
+          onList={() => {
+            if (selected) close();
+            setCarOpen(false);
+            setListOpen((o) => (selected ? true : !o));
+          }}
+          car={car}
+          onCar={() => {
+            if (selected) close();
+            setListOpen(false);
+            setCarOpen((o) => (selected ? true : !o));
+          }}
         />
       </div>
 
@@ -152,12 +209,33 @@ export function MapApp() {
         </div>
       )}
 
-      <div className={`pointer-events-none absolute bottom-3 left-3 z-10 md:bottom-4 md:left-4 ${selected || listOpen ? "hidden md:block" : ""}`}>
+      <div className={`pointer-events-none absolute bottom-3 left-3 z-10 md:bottom-4 md:left-4 ${selected || listOpen || carOpen ? "hidden md:block" : ""}`}>
         <Legend />
       </div>
 
       {selected ? (
-        <StationPanel key={selected} slug={selected} connectorTypes={connectorTypes} onClose={close} onStatus={onStatus} />
+        <StationPanel
+          key={selected}
+          slug={selected}
+          connectorTypes={connectorTypes}
+          car={car}
+          onClose={close}
+          onStatus={onStatus}
+        />
+      ) : carOpen ? (
+        <CarPanel
+          list={cars.list}
+          failed={cars.failed}
+          onRetry={() => {
+            setCars({ list: null, failed: false });
+            setCarAttempt((n) => n + 1);
+          }}
+          current={car}
+          typeName={typeName}
+          onChoose={chooseCar}
+          onRemove={removeCar}
+          onClose={() => setCarOpen(false)}
+        />
       ) : (
         listOpen &&
         origin && (

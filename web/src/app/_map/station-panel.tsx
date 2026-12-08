@@ -6,6 +6,7 @@ import { DirectionsLink } from "@/components/directions-link";
 import { ReportControl } from "@/components/report-control";
 import { ShareButton } from "@/components/share-button";
 import {
+  CarFit,
   ConnectorList,
   EvidenceList,
   operatorLine,
@@ -17,11 +18,13 @@ import {
 import { fetchStation } from "@/lib/browser-api";
 import { formatAgo, pointCode, stateOf } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
+import type { Vehicle } from "@/lib/vehicles";
 import { ArrowRightIcon, CloseIcon, DirectionsIcon } from "./icons";
 
 type Props = {
   slug: string;
   connectorTypes: ConnectorType[];
+  car: Vehicle | null; // the driver's car, if they chose one
   onClose: () => void;
   // A driver's report changed the station's status: [slug, point code].
   onStatus: (slug: string, code: string) => void;
@@ -32,7 +35,7 @@ type Load = { state: "loading" } | { state: "error" } | { state: "ready"; statio
 export const sheet =
   "pointer-events-auto fixed inset-x-0 bottom-0 z-20 flex max-h-[min(70dvh,38rem)] flex-col rounded-t-2xl border-t border-border bg-card shadow-[0_-8px_32px_-12px_rgb(15_23_42/0.3)] md:inset-x-auto md:top-4 md:right-4 md:bottom-4 md:max-h-none md:w-[23.5rem] md:rounded-2xl md:border";
 
-export function StationPanel({ slug, connectorTypes, onClose, onStatus }: Props) {
+export function StationPanel({ slug, connectorTypes, car, onClose, onStatus }: Props) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -100,6 +103,7 @@ export function StationPanel({ slug, connectorTypes, onClose, onStatus }: Props)
           <StationDetails
             station={load.station}
             connectorTypes={connectorTypes}
+            car={car}
             headingRef={heading}
             onChange={(s) => {
               setLoad({ state: "ready", station: s });
@@ -115,11 +119,13 @@ export function StationPanel({ slug, connectorTypes, onClose, onStatus }: Props)
 function StationDetails({
   station: s,
   connectorTypes,
+  car,
   headingRef,
   onChange,
 }: {
   station: Station;
   connectorTypes: ConnectorType[];
+  car: Vehicle | null;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onChange: (s: Station) => void;
 }) {
@@ -142,6 +148,11 @@ function StationDetails({
       </div>
 
       {place && <p className="mt-3 text-sm leading-relaxed">{place}</p>}
+      {car && (
+        <div className="mt-3">
+          <CarFit station={s} car={car} types={connectorTypes} />
+        </div>
+      )}
 
       <div className="mt-4 flex gap-2">
         <DirectionsLink to={s} name={s.name} className={`${button} flex-1 bg-fg text-bg hover:bg-fg/85`}>
@@ -152,7 +163,7 @@ function StationDetails({
       </div>
 
       <h3 className="mt-6 text-sm font-semibold">Plugs</h3>
-      <ConnectorList station={s} types={connectorTypes} />
+      <ConnectorList station={s} types={connectorTypes} car={car} />
 
       {s.evidence.length > 1 && (
         <>

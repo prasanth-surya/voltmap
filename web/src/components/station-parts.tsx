@@ -3,6 +3,8 @@
 import { formatAccess, formatDate, formatFee, formatPlace, formatPower, formatSource } from "@/lib/format";
 import { evidenceLine, statusHeadline, type DisplayStatus } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
+import { bestCharge, carName, chargeOn, type Vehicle } from "@/lib/vehicles";
+import { CarIcon } from "@/app/_map/icons";
 import { StatusMark } from "./status-mark";
 
 const tint: Record<DisplayStatus, string> = {
@@ -57,7 +59,38 @@ export function EvidenceList({ station, limit = 4 }: { station: Station; limit?:
   );
 }
 
-export function ConnectorList({ station, types }: { station: Station; types: ConnectorType[] }) {
+const kw = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} kW`;
+
+// CarFit says how fast the driver's car charges here: the fastest plug it
+// fits, at the lower of the plug's power and the car's own limit.
+export function CarFit({ station, car, types }: { station: Station; car: Vehicle; types: ConnectorType[] }) {
+  const best = bestCharge(car, station.connectors);
+  const name = (code: string) => types.find((t) => t.code === code)?.name ?? code;
+  return (
+    <p className="flex items-start gap-2 text-sm">
+      <CarIcon className={`mt-px size-[18px] shrink-0 ${best ? "text-ok" : "text-muted"}`} />
+      <span>
+        {!best ? (
+          <>No plug here fits your {carName(car)}.</>
+        ) : best.unknown === "car" ? (
+          <>
+            Your {carName(car)} fits the {name(best.type)} plug here. {car.make} doesn’t publish how fast it charges.
+          </>
+        ) : best.kw === null ? (
+          <>
+            Your {carName(car)} fits the {name(best.type)} plug here. The plug’s power isn’t listed.
+          </>
+        ) : (
+          <>
+            Your {carName(car)} charges at up to <span className="font-semibold">{kw(best.kw)}</span> here, on {name(best.type)}.
+          </>
+        )}
+      </span>
+    </p>
+  );
+}
+
+export function ConnectorList({ station, types, car }: { station: Station; types: ConnectorType[]; car?: Vehicle | null }) {
   const name = (code: string) => types.find((t) => t.code === code)?.name ?? code;
   if (station.connectors.length === 0) {
     return <p className="mt-2 text-sm text-muted">No plug details listed.</p>;
@@ -65,18 +98,36 @@ export function ConnectorList({ station, types }: { station: Station; types: Con
   return (
     <ul className="mt-2 divide-y divide-border rounded-xl border border-border">
       {station.connectors.map((c) => (
-        <li key={c.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-          <div className="min-w-0">
-            <p className="text-sm font-medium">{name(c.type)}</p>
-            <p className="text-xs text-muted">{c.current === "unknown" ? "Current not listed" : c.current.toUpperCase()}</p>
-          </div>
-          <p className="shrink-0 text-right text-sm tabular-nums">
-            {formatPower(c.power_kw)}
-            {c.quantity > 1 && <span className="text-muted"> × {c.quantity}</span>}
-          </p>
-        </li>
+        <ConnectorRow key={c.id} c={c} name={name(c.type)} car={car ?? null} />
       ))}
     </ul>
+  );
+}
+
+function ConnectorRow({ c, name, car }: { c: Station["connectors"][number]; name: string; car: Vehicle | null }) {
+  const fit = car ? chargeOn(car, c) : null;
+  return (
+    <li className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${fit && !fit.fits ? "text-muted" : ""}`}>
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{name}</p>
+        <p className="text-xs text-muted">{c.current === "unknown" ? "Current not listed" : c.current.toUpperCase()}</p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="text-sm tabular-nums">
+          {formatPower(c.power_kw)}
+          {c.quantity > 1 && <span className="text-muted"> × {c.quantity}</span>}
+        </p>
+        {fit && (
+          <p className={`text-xs ${fit.fits ? "text-ok" : ""}`}>
+            {!fit.fits
+              ? "Doesn’t fit your car"
+              : fit.kw !== null && c.power_kw !== null && fit.kw < c.power_kw
+                ? `Your car: ${kw(fit.kw)}`
+                : "Fits your car"}
+          </p>
+        )}
+      </div>
+    </li>
   );
 }
 

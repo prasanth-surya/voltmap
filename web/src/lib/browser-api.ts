@@ -2,6 +2,7 @@ import { nearQuery, pointsQuery, type Filters } from "./filters";
 import { deviceId, type Outcome } from "./report";
 import type { Problem } from "./status";
 import type { ConnectorType, Operator, Point, Station, StationSummary } from "./types";
+import type { VehicleList } from "./vehicles";
 
 // The browser reaches the API under /api: Caddy in production, a Next
 // rewrite in development.
@@ -29,6 +30,10 @@ export function fetchStation(idOrSlug: string, signal?: AbortSignal): Promise<St
 
 export async function fetchConnectorTypes(): Promise<ConnectorType[]> {
   return (await getJSON<{ connector_types: ConnectorType[] }>("/connector-types")).connector_types;
+}
+
+export function fetchVehicles(): Promise<VehicleList> {
+  return getJSON<VehicleList>("/vehicles");
 }
 
 export async function fetchOperators(): Promise<Operator[]> {

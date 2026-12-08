@@ -5,9 +5,12 @@ export type Filters = {
   minKw: number;
   operator: string;
   working: boolean; // only stations confirmed working
+  // The driver's car, by vehicle id. Choosing one sets types to the plugs
+  // it fits; the API only ever sees the types.
+  car: string;
 };
 
-export const emptyFilters: Filters = { types: [], minKw: 0, operator: "", working: false };
+export const emptyFilters: Filters = { types: [], minKw: 0, operator: "", working: false, car: "" };
 
 const WORKING = "likely_working";
 
@@ -20,11 +23,13 @@ export function parseFilters(p: URLSearchParams): Filters {
   const types = (p.get("types") ?? "").split(",").filter((t) => ALL_TYPE_CODES.has(t));
   const kw = Number(p.get("min_kw"));
   const operator = p.get("operator") ?? "";
+  const car = p.get("car") ?? "";
   return {
     types,
     minKw: (POWER_STEPS as readonly number[]).includes(kw) ? kw : 0,
     operator: /^[a-z0-9_]+$/.test(operator) ? operator : "",
     working: p.get("status") === WORKING,
+    car: /^[a-z0-9-]{1,80}$/.test(car) ? car : "",
   };
 }
 
@@ -32,11 +37,12 @@ export function parseFilters(p: URLSearchParams): Filters {
 // unrelated parameters alone.
 export function filtersToParams(f: Filters, current: URLSearchParams): URLSearchParams {
   const p = new URLSearchParams(current);
-  for (const key of ["types", "min_kw", "operator", "status"]) p.delete(key);
+  for (const key of ["types", "min_kw", "operator", "status", "car"]) p.delete(key);
   if (f.types.length) p.set("types", f.types.join(","));
   if (f.minKw) p.set("min_kw", String(f.minKw));
   if (f.operator) p.set("operator", f.operator);
   if (f.working) p.set("status", WORKING);
+  if (f.car) p.set("car", f.car);
   return p;
 }
 
@@ -69,5 +75,5 @@ export function nearQuery(f: Filters, lat: number, lon: number): string {
 }
 
 export function hasFilters(f: Filters): boolean {
-  return f.types.length > 0 || f.minKw > 0 || f.operator !== "" || f.working;
+  return f.types.length > 0 || f.minKw > 0 || f.operator !== "" || f.working || f.car !== "";
 }

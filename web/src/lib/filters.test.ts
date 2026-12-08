@@ -4,21 +4,37 @@ import { emptyFilters, filtersToParams, nearQuery, parseFilters, stationsQuery }
 describe("parseFilters", () => {
   it("reads types, power and operator", () => {
     const f = parseFilters(new URLSearchParams("types=ccs2,type2&min_kw=50&operator=statiq&status=likely_working"));
-    expect(f).toEqual({ types: ["ccs2", "type2"], minKw: 50, operator: "statiq", working: true });
+    expect(f).toEqual({ types: ["ccs2", "type2"], minKw: 50, operator: "statiq", working: true, car: "" });
   });
   it("ignores values the API would reject", () => {
     const f = parseFilters(new URLSearchParams("types=ccs2,warp&min_kw=33&operator=Bad Slug&status=fine"));
-    expect(f).toEqual({ types: ["ccs2"], minKw: 0, operator: "", working: false });
+    expect(f).toEqual({ types: ["ccs2"], minKw: 0, operator: "", working: false, car: "" });
   });
   it("defaults to no filters", () => {
     expect(parseFilters(new URLSearchParams())).toEqual(emptyFilters);
   });
 });
 
+describe("the car filter", () => {
+  it("keeps the chosen car in the address, with the plugs it fits", () => {
+    const f = parseFilters(new URLSearchParams("car=tata-nexon-ev-45&types=ccs2,type2"));
+    expect(f.car).toBe("tata-nexon-ev-45");
+    expect(filtersToParams(f, new URLSearchParams()).toString()).toBe("types=ccs2%2Ctype2&car=tata-nexon-ev-45");
+  });
+  it("ignores a malformed car id", () => {
+    expect(parseFilters(new URLSearchParams("car=Not a car!")).car).toBe("");
+  });
+  it("does not send the car to the API, only its plugs", () => {
+    const q = new URLSearchParams(nearQuery({ ...emptyFilters, car: "x-1", types: ["ccs2"] }, 12.9, 77.6));
+    expect(q.has("car")).toBe(false);
+    expect(q.get("types")).toBe("ccs2");
+  });
+});
+
 describe("filtersToParams", () => {
   it("writes only what is set, and keeps other parameters", () => {
     const p = filtersToParams(
-      { types: ["ccs2"], minKw: 0, operator: "", working: true },
+      { types: ["ccs2"], minKw: 0, operator: "", working: true, car: "" },
       new URLSearchParams("station=abc&min_kw=7"),
     );
     expect(p.toString()).toBe("station=abc&types=ccs2&status=likely_working");
@@ -27,7 +43,7 @@ describe("filtersToParams", () => {
 
 describe("stationsQuery", () => {
   it("asks for every active station in India with the filters", () => {
-    const q = new URLSearchParams(stationsQuery({ types: ["ccs2"], minKw: 50, operator: "zeon", working: true }, "abc"));
+    const q = new URLSearchParams(stationsQuery({ types: ["ccs2"], minKw: 50, operator: "zeon", working: true, car: "" }, "abc"));
     expect(q.get("bbox")).toBe("68,6,98,38");
     expect(q.get("types")).toBe("ccs2");
     expect(q.get("min_kw")).toBe("50");
@@ -40,7 +56,7 @@ describe("stationsQuery", () => {
 
 describe("nearQuery", () => {
   it("asks for the nearest matching stations around a point", () => {
-    const q = new URLSearchParams(nearQuery({ types: ["ccs2"], minKw: 50, operator: "", working: true }, 12.97, 77.59));
+    const q = new URLSearchParams(nearQuery({ types: ["ccs2"], minKw: 50, operator: "", working: true, car: "" }, 12.97, 77.59));
     expect(q.get("lat")).toBe("12.97");
     expect(q.get("lon")).toBe("77.59");
     expect(q.get("radius_km")).toBe("100");

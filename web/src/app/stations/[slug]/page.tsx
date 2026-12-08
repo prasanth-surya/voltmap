@@ -18,6 +18,7 @@ import { getConnectorTypes, getStation } from "@/lib/api";
 import { formatPower } from "@/lib/format";
 import { onDate, stateOf, statusHeadline } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
+import { PageCar } from "./page-car";
 import { PageReport } from "./page-report";
 import { StationMap } from "./station-map";
 
@@ -87,6 +88,7 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
           </StatusBlock>
         </div>
         {place && <p className="mt-4 leading-relaxed">{place}</p>}
+        <PageCar station={s} types={types} />
         {!s.active && <p className="mt-3 text-sm font-medium text-bad">Every source lists this charger as out of service.</p>}
       </div>
 
