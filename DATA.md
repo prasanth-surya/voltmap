@@ -106,16 +106,16 @@ Someone who clears their browser storage gets a new id, so the network limits ar
 
 ## Cars
 
-Voltmap lists 143 electric cars sold in India since 2016, from 24 makers: 88 on sale now, the rest older or fleet-only. Each record holds the car's plugs, its top DC and AC charging power, charge times and battery, and cites where each figure comes from. The list is `api/data/vehicles.json`.
+Voltmap lists 140 electric cars sold in India since 2016, from 22 makers: 85 on sale now, the rest older or fleet-only. Each record holds the car's plugs, its top DC and AC charging power, charge times and battery, and cites where each figure comes from. The list is `api/data/vehicles.json`.
 
 No open dataset covers Indian cars. [Open EV Data](https://github.com/OpenChargingCloud/open-ev-data), the main open list, stops in July 2020 and has no Tata, Mahindra or BYD; its updates moved into a paid API. So the list was researched by hand in December 2026:
 
 - The maker's Indian site, brochures, spec sheets and owner's manuals come first. The Indian motoring press (Autocar India, CarDekho, CarWale, ZigWheels and others) fills in only where the maker gives no figure. Where a maker names only the charger for a quoted time ("with a 60 kW charger"), that rating is the car's DC limit.
-- A second pass re-read every cited page for each car's plug, DC and AC power and battery: 532 fields. 480 matched the page word for word, 38 are empty because no source states them, and 14 were questioned. Four were corrected. Ten were not, because the alternative was a press-only figure, a figure worked out rather than stated, or a footnote BYD repeats word for word across models and that contradicts its own charge times.
-- Makers' own documents often disagree with each other, brochure against owner's manual or launch figures against later ones, so most records are rated low: 27 high (every charging figure from the maker, and consistent), 27 medium, 89 low. Each record's notes say what disagrees.
-- 46 cars, mostly imports, have sourced DC charging but no source names the plug. They are marked CCS2, the DC connector the [PM E-DRIVE guidelines](https://pmedrive.heavyindustries.gov.in/docs/policy_document/EV%20PCS%20operational%20guidelines_F.pdf) set for four-wheelers, and the app says so on the car.
-- 14 cars have no published DC limit. For them the app says the maker doesn't publish how fast the car charges, instead of showing the charger's power.
-- Left out: five cars no source gives a plug or charging figure for (two Maserati Folgore models, the DENZA Z9 GT, the 2021 MG ZS EV and BYD's discontinued eMax 7 Premium).
+- A second pass re-read every cited page for each car's plug, DC and AC power and battery: 523 fields. 472 matched the page word for word, 37 are empty because no source states them, and 14 were questioned. Four were corrected. Ten were not, because the alternative was a press-only figure, a figure worked out rather than stated, or a footnote BYD repeats word for word across models and that contradicts its own charge times.
+- Makers' own documents often disagree with each other, brochure against owner's manual or launch figures against later ones, so most records are rated low: 27 high (every charging figure from the maker, and consistent), 26 medium, 87 low. Each record's notes say what disagrees.
+- 43 cars, mostly imports, have sourced DC charging but no source names the plug. They are marked CCS2, the DC connector the [PM E-DRIVE guidelines](https://pmedrive.heavyindustries.gov.in/docs/policy_document/EV%20PCS%20operational%20guidelines_F.pdf) set for four-wheelers, and the app says so on the car.
+- 13 cars have no published DC limit. For them the app says the maker doesn't publish how fast the car charges, instead of showing the charger's power.
+- Left out: five cars no source gives a plug or charging figure for (two Maserati Folgore models, the DENZA Z9 GT, the 2021 MG ZS EV and BYD's discontinued eMax 7 Premium), and the Lotus and DENZA cars that were researched.
 
 ### Which plugs fit a car
 
