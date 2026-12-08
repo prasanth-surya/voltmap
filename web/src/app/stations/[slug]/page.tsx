@@ -16,7 +16,7 @@ import {
 } from "@/components/station-parts";
 import { getConnectorTypes, getStation } from "@/lib/api";
 import { formatPower } from "@/lib/format";
-import { onDate, stateOf, statusHeadline } from "@/lib/status";
+import { evidenceRows, onDate, stateOf, statusHeadline } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import { PageCar } from "./page-car";
 import { PageReport } from "./page-report";
@@ -88,7 +88,7 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
           </StatusBlock>
         </div>
         {place && <p className="mt-4 leading-relaxed">{place}</p>}
-        <PageCar station={s} types={types} />
+        <PageCar station={s} />
         {!s.active && <p className="mt-3 text-sm font-medium text-bad">Every source lists this charger as out of service.</p>}
       </div>
 
@@ -111,10 +111,10 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
         <h2 className="text-sm font-semibold">Plugs</h2>
         <ConnectorList station={s} types={types} />
 
-        {s.evidence.length > 1 && (
+        {evidenceRows(s.evidence).length > 1 && (
           <>
             <h2 className="mt-8 text-sm font-semibold">What this is based on</h2>
-            <EvidenceList station={s} limit={10} />
+            <EvidenceList items={s.evidence} limit={10} />
           </>
         )}
 

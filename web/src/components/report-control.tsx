@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { CheckIcon, CloseIcon } from "@/app/_map/icons";
 import { ReportError, sendReport, withdrawReport } from "@/lib/browser-api";
-import { canUndo, clearMine, parseMine, readMine, saveMine, subscribeMine, type Outcome } from "@/lib/report";
+import { canUndo, clearMine, isNewest, parseMine, readMine, saveMine, subscribeMine, type Outcome } from "@/lib/report";
 import { formatAgo, PROBLEMS, type Problem } from "@/lib/status";
 import type { Station } from "@/lib/types";
 
@@ -14,7 +14,7 @@ type Props = {
 };
 
 const choice =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-[15px] font-medium transition-colors duration-150 hover:border-fg/30 disabled:cursor-default disabled:opacity-60 md:min-h-10 md:text-sm";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-raised px-3 text-[15px] font-medium shadow-sm transition-colors duration-150 hover:bg-raised-hover disabled:cursor-default disabled:opacity-60 md:min-h-10 md:text-sm";
 const link = "font-medium underline decoration-fg/30 underline-offset-4 hover:decoration-fg disabled:opacity-60";
 
 function message(e: unknown): string {
@@ -101,14 +101,19 @@ export function ReportControl({ station, onChange }: Props) {
 
   if (mine && !changing) {
     const said = mine.outcome === "working" ? "it worked" : "it didn’t work";
+    // When the status above already quotes this report, say whose it is
+    // rather than repeat it.
+    const quoted = isNewest(mine, station.evidence);
     return (
-      <div ref={box} tabIndex={-1} className="mt-3 border-t border-fg/10 pt-3 text-sm outline-none">
+      <div ref={box} tabIndex={-1} className="mt-3 border-t border-fg/10 pt-2.5 text-sm outline-none">
         <div className="flex items-baseline justify-between gap-3" aria-live="polite">
-          <p className="min-w-0">
+          <p className="min-w-0 text-muted">
             {thanked ? (
               <>
-                <span className="font-medium">Thanks.</span> You said {said}.
+                <span className="font-medium text-fg">Thanks.</span> {quoted ? "That’s your report." : `You said ${said}.`}
               </>
+            ) : quoted ? (
+              "That was you."
             ) : (
               `You said ${said} ${formatAgo(mine.at)}.`
             )}

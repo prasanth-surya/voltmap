@@ -145,6 +145,24 @@ export function statusHeadline(
   return say("Never confirmed", `${verb} on ${formatSource(newest.source)} ${when(newest.observed_at)}.`);
 }
 
+// evidenceRows is the evidence as lines to show, newest first, with drivers
+// who said the same thing one after another folded into one line dated by
+// the newest of them.
+export function evidenceRows(items: EvidenceItem[]): { line: string; at: string; count: number }[] {
+  const rows: { line: string; at: string; count: number }[] = [];
+  for (const e of items) {
+    const line = evidenceLine(e);
+    const last = rows.at(-1);
+    if (last && e.kind === "report" && last.line.endsWith(line.replace(/^A driver/, ""))) {
+      last.count++;
+      if (line.startsWith("A driver")) last.line = `${last.count} drivers${line.slice("A driver".length)}`;
+      continue;
+    }
+    rows.push({ line, at: e.observed_at, count: 1 });
+  }
+  return rows;
+}
+
 export function evidenceLine(e: EvidenceItem): string {
   const src = formatSource(e.source);
   if (e.kind === "report") {

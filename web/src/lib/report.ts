@@ -3,7 +3,7 @@
 // it worked" and offer to undo it. Nothing here identifies a person; the
 // API keeps only a hash of the device id.
 
-import type { Problem } from "./status";
+import type { EvidenceItem, Problem } from "./status";
 
 export type Outcome = "working" | "broken";
 export type MyReport = { outcome: Outcome; problem?: Problem; at: string };
@@ -65,6 +65,14 @@ export function parseMine(raw: string | null, now = Date.now()): MyReport | null
 
 export function canUndo(r: MyReport, now = Date.now()): boolean {
   return now - Date.parse(r.at) < UNDO_FOR;
+}
+
+// isNewest says whether this browser's report is the newest driver report
+// on the station, so the panel can say "that was you" instead of repeating
+// it. The phone's clock may be off, so it allows a few minutes either way.
+export function isNewest(r: MyReport, evidence: EvidenceItem[]): boolean {
+  const newest = evidence.find((e) => e.kind === "report");
+  return !!newest && newest.status === r.outcome && Math.abs(Date.parse(newest.observed_at) - Date.parse(r.at)) < 5 * 60 * 1000;
 }
 
 export function saveMine(slug: string, r: MyReport) {

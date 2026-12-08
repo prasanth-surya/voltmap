@@ -5,18 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { DirectionsLink } from "@/components/directions-link";
 import { ReportControl } from "@/components/report-control";
 import { ShareButton } from "@/components/share-button";
-import {
-  CarFit,
-  ConnectorList,
-  EvidenceList,
-  operatorLine,
-  placeLine,
-  SourceLinks,
-  StationFacts,
-  StatusBlock,
-} from "@/components/station-parts";
+import { CarFit, ConnectorList, EvidenceList, operatorLine, placeLine, SourceLinks, StatusBlock } from "@/components/station-parts";
 import { fetchStation } from "@/lib/browser-api";
-import { formatAgo, pointCode, stateOf } from "@/lib/status";
+import { formatAccess, formatDate, formatFee } from "@/lib/format";
+import { evidenceRows, formatAgo, pointCode, stateOf } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import type { Vehicle } from "@/lib/vehicles";
 import { ArrowRightIcon, CloseIcon, DirectionsIcon } from "./icons";
@@ -116,6 +108,15 @@ export function StationPanel({ slug, connectorTypes, car, onClose, onStatus }: P
   );
 }
 
+// Section labels, as in the car picker.
+const label = "text-xs font-semibold tracking-wide text-muted uppercase";
+
+// History dates: how long ago while that is still short, then the date.
+const historyWhen = (iso: string) => (Date.now() - Date.parse(iso) < 60 * 24 * 3600 * 1000 ? formatAgo(iso) : formatDate(iso));
+
+// StationDetails reads top to bottom as a driver decides: what and where it
+// is, whether it works, how to get there, whether their car can use it, and
+// what the status rests on.
 function StationDetails({
   station: s,
   connectorTypes,
@@ -129,55 +130,66 @@ function StationDetails({
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onChange: (s: Station) => void;
 }) {
-  const operator = operatorLine(s);
+  const meta = [operatorLine(s), s.access !== "unknown" && formatAccess(s.access)].filter(Boolean).join(" · ");
   const place = placeLine(s);
   const button =
     "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-medium transition-colors duration-150 md:h-10 md:text-sm";
 
   return (
     <>
-      <h2 ref={headingRef} tabIndex={-1} className="pr-10 text-lg leading-snug font-semibold tracking-tight text-balance outline-none">
-        {s.name}
-      </h2>
-      {operator && <p className="mt-0.5 text-sm text-muted">{operator}</p>}
+      <header className="pr-10">
+        <h2 ref={headingRef} tabIndex={-1} className="text-lg leading-snug font-semibold tracking-tight text-balance outline-none">
+          {s.name}
+        </h2>
+        {meta && <p className="mt-0.5 text-sm">{meta}</p>}
+        {place && (
+          <p className="mt-1 line-clamp-2 text-sm text-muted" title={place}>
+            {place}
+          </p>
+        )}
+      </header>
 
-      <div className="mt-3">
+      <div className="mt-4">
         <StatusBlock station={s} when={(iso) => formatAgo(iso)}>
           <ReportControl station={s} onChange={onChange} />
         </StatusBlock>
       </div>
 
-      {place && <p className="mt-3 text-sm leading-relaxed">{place}</p>}
-      {car && (
-        <div className="mt-3">
-          <CarFit station={s} car={car} types={connectorTypes} />
-        </div>
-      )}
-
-      <div className="mt-4 flex gap-2">
+      <div className="mt-3 flex gap-2">
         <DirectionsLink to={s} name={s.name} className={`${button} flex-1 bg-fg text-bg hover:bg-fg/85`}>
           <DirectionsIcon className="size-[18px]" />
           Directions
         </DirectionsLink>
-        <ShareButton title={s.name} path={`/stations/${s.slug}`} className={`${button} border border-border hover:bg-surface-2`} />
+        <ShareButton title={s.name} path={`/stations/${s.slug}`} className={`${button} bg-surface-2 hover:bg-surface-3`} />
       </div>
 
-      <h3 className="mt-6 text-sm font-semibold">Plugs</h3>
-      <ConnectorList station={s} types={connectorTypes} car={car} />
+      <section aria-labelledby="plugs-label" className="mt-6">
+        <h3 id="plugs-label" className={label}>
+          Plugs
+        </h3>
+        {car && (
+          <div className="mt-2.5">
+            <CarFit station={s} car={car} />
+          </div>
+        )}
+        <ConnectorList station={s} types={connectorTypes} car={car} />
+        {s.fee_text && (
+          <p className="mt-2 text-sm">
+            <span className="text-muted">Cost</span> {formatFee(s.fee_text)}
+          </p>
+        )}
+      </section>
 
-      {s.evidence.length > 1 && (
-        <>
-          <h3 className="mt-6 text-sm font-semibold">What this is based on</h3>
-          <EvidenceList station={s} />
-        </>
+      {evidenceRows(s.evidence).length > 1 && (
+        <section aria-labelledby="history-label" className="mt-6">
+          <h3 id="history-label" className={label}>
+            History
+          </h3>
+          <EvidenceList items={s.evidence} limit={4} when={historyWhen} />
+        </section>
       )}
 
-      <div className="mt-6">
-        <StationFacts station={s} />
-      </div>
-
-      <div className="mt-5 space-y-3 border-t border-border pt-4">
-        <SourceLinks station={s} />
+      <footer className="mt-6 space-y-2 border-t border-border pt-4">
         <Link
           href={`/stations/${s.slug}`}
           className="inline-flex items-center gap-1.5 text-sm font-medium underline decoration-fg/30 underline-offset-4 hover:decoration-fg"
@@ -185,7 +197,8 @@ function StationDetails({
           Station page
           <ArrowRightIcon className="size-4" />
         </Link>
-      </div>
+        <SourceLinks station={s} />
+      </footer>
     </>
   );
 }

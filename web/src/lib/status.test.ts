@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evidenceLine, formatAgo, onDate, pointCode, pointStatus, stateOf, statusHeadline, type EvidenceItem } from "./status";
+import { evidenceLine, evidenceRows, formatAgo, onDate, pointCode, pointStatus, stateOf, statusHeadline, type EvidenceItem } from "./status";
 
 const now = new Date("2026-12-07T12:00:00Z");
 const ago = (iso: string) => formatAgo(iso, now);
@@ -138,5 +138,25 @@ describe("evidenceLine", () => {
     [{ source: "driver", kind: "report", status: "broken" }, "A driver couldn’t charge"],
   ] as const)("%j", (e, want) => {
     expect(evidenceLine({ ...e, observed_at: "2026-11-25T12:00:00Z" })).toBe(want);
+  });
+});
+
+describe("evidenceRows", () => {
+  const report = (observed_at: string, status = "working") => ({ source: "driver", kind: "report", status, observed_at });
+  const ocm = { source: "ocm", kind: "verified", status: "working", observed_at: "2026-02-25T10:00:00Z" };
+
+  it("folds drivers saying the same thing in a row into one line, dated by the newest", () => {
+    const rows = evidenceRows([report("2026-12-08T10:00:00Z"), report("2026-12-08T09:00:00Z"), report("2026-12-01T09:00:00Z"), ocm]);
+    expect(rows.map((r) => [r.line, r.at])).toEqual([
+      ["3 drivers charged here", "2026-12-08T10:00:00Z"],
+      [evidenceLine(ocm), ocm.observed_at],
+    ]);
+  });
+  it("keeps a single report as it is", () => {
+    expect(evidenceRows([report("2026-12-08T10:00:00Z"), ocm]).map((r) => r.line)).toEqual(["A driver charged here", evidenceLine(ocm)]);
+  });
+  it("does not fold reports that say different things", () => {
+    const rows = evidenceRows([report("2026-12-08T10:00:00Z"), report("2026-12-07T10:00:00Z", "broken")]);
+    expect(rows).toHaveLength(2);
   });
 });

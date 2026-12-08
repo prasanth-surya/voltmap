@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import { CarFit } from "@/components/station-parts";
 import { fetchVehicles } from "@/lib/browser-api";
-import type { ConnectorType, Station } from "@/lib/types";
+import type { Station } from "@/lib/types";
 import { rememberedCar, type Vehicle } from "@/lib/vehicles";
 
 // PageCar tells a driver who chose their car on the map how fast it
 // charges here. The page itself is cached for everyone, so this part is
 // filled in by the browser.
-export function PageCar({ station, types }: { station: Station; types: ConnectorType[] }) {
+export function PageCar({ station }: { station: Station }) {
   const [car, setCar] = useState<Vehicle | null>(null);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function PageCar({ station, types }: { station: Station; types: Connector
   if (!car) return null;
   return (
     <div className="mt-3">
-      <CarFit station={station} car={car} types={types} />
+      <CarFit station={station} car={car} />
     </div>
   );
 }
