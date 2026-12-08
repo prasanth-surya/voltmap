@@ -1,0 +1,35 @@
+{
+  "checked": "2026-12-07",
+  "vehicles": [
+    {
+      "id": "example-hatch-30", "make": "Example", "model": "Hatch", "variant": "30",
+      "on_sale": true, "years": "2024-", "body": "hatchback", "fleet_only": false,
+      "battery_kwh": 30, "range_km": 300, "range_cycle": "MIDC",
+      "ac_inlet": "type2", "ac_max_kw": 7.2, "ac_options_kw": [3.3, 7.2],
+      "dc_inlet": "ccs2", "dc_max_kw": 50, "dc_time_min": 45, "dc_time_window": "10-80",
+      "ac_time_hours": 5, "ac_time_window": "10-100", "portable_15a": true,
+      "sources": [{"url": "https://example.com/hatch", "publisher": "Example", "fields": ["dc_max_kw"]}],
+      "notes": "", "confidence": "high"
+    },
+    {
+      "id": "example-fleet", "make": "Example", "model": "Fleet", "variant": "",
+      "on_sale": false, "years": "2019-2021", "body": "sedan", "fleet_only": true,
+      "battery_kwh": 21, "range_km": 180, "range_cycle": "ARAI",
+      "ac_inlet": "bharat_ac001", "ac_max_kw": 3.3, "ac_options_kw": [3.3],
+      "dc_inlet": "bharat_dc001", "dc_max_kw": 15, "dc_time_min": 90, "dc_time_window": "0-80",
+      "ac_time_hours": null, "ac_time_window": "", "portable_15a": null,
+      "sources": [{"url": "https://example.com/fleet", "publisher": "Example", "fields": ["dc_max_kw"]}],
+      "notes": "", "confidence": "medium"
+    },
+    {
+      "id": "example-city-ac", "make": "Example", "model": "City", "variant": "",
+      "on_sale": true, "years": "2023-", "body": "hatchback", "fleet_only": false,
+      "battery_kwh": 17, "range_km": 230, "range_cycle": "ARAI",
+      "ac_inlet": "type2", "ac_max_kw": 3.3, "ac_options_kw": [3.3],
+      "dc_inlet": null, "dc_max_kw": null, "dc_time_min": null, "dc_time_window": "",
+      "ac_time_hours": 7, "ac_time_window": "0-100", "portable_15a": true,
+      "sources": [{"url": "https://example.com/city", "publisher": "Example", "fields": ["ac_max_kw"]}],
+      "notes": "", "confidence": "high"
+    }
+  ]
+}

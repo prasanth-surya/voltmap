@@ -58,7 +58,7 @@ func newTestServerWith(t *testing.T, limits reports.Limits) (http.Handler, map[s
 		slugs[s.name] = slug
 	}
 	rep := reports.New(pool, []byte("test secret, not for production use"), limits)
-	return NewRouter(zerolog.New(io.Discard), pool, store.New(pool), rep, false), slugs
+	return NewRouter(Deps{Log: zerolog.New(io.Discard), DB: pool, Store: store.New(pool), Reports: rep}), slugs
 }
 
 func get(t *testing.T, h http.Handler, url string, wantStatus int, body any) {

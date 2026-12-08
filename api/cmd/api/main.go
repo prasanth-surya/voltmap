@@ -22,6 +22,7 @@ import (
 	"github.com/prasanth-surya/voltmap/api/internal/reports"
 	"github.com/prasanth-surya/voltmap/api/internal/status"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
+	"github.com/prasanth-surya/voltmap/api/internal/vehicles"
 	"github.com/prasanth-surya/voltmap/api/migrations"
 )
 
@@ -64,10 +65,16 @@ func run() error {
 		log.Warn().Msg("REPORT_SECRET is not set; a device's reports are linked only until the API restarts")
 	}
 	rep := reports.New(pool, secret, reports.DefaultLimits)
+	cars, err := vehicles.Shipped()
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewRouter(log, pool, store.New(pool), rep, cfg.TrustProxy),
+		Addr: cfg.HTTPAddr,
+		Handler: httpapi.NewRouter(httpapi.Deps{
+			Log: log, DB: pool, Store: store.New(pool), Reports: rep, Vehicles: cars, TrustProxy: cfg.TrustProxy,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go maintain(ctx, log, pool, rep)

@@ -28,7 +28,7 @@ func TestHealthChecks(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := NewRouter(zerolog.New(io.Discard), fakeDB{err: tt.dbErr}, nil, nil, false)
+			h := NewRouter(Deps{Log: zerolog.New(io.Discard), DB: fakeDB{err: tt.dbErr}})
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
 

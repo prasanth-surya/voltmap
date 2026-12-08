@@ -15,6 +15,7 @@ import (
 
 	"github.com/prasanth-surya/voltmap/api/internal/reports"
 	"github.com/prasanth-surya/voltmap/api/internal/store"
+	"github.com/prasanth-surya/voltmap/api/internal/vehicles"
 )
 
 // Pinger is the part of the database pool the health checks need.
@@ -22,9 +23,19 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// NewRouter builds the API. trustProxy reads client addresses from
-// X-Forwarded-For; see clientIP.
-func NewRouter(log zerolog.Logger, db Pinger, st *store.Store, rep *reports.Service, trustProxy bool) http.Handler {
+// Deps is what the API is built from.
+type Deps struct {
+	Log      zerolog.Logger
+	DB       Pinger
+	Store    *store.Store
+	Reports  *reports.Service
+	Vehicles vehicles.List
+	// Read client addresses from X-Forwarded-For; see clientIP.
+	TrustProxy bool
+}
+
+func NewRouter(d Deps) http.Handler {
+	log, db := d.Log, d.DB
 	r := chi.NewRouter()
 	r.Use(requestID)
 	r.Use(requestLogger(log))
@@ -44,8 +55,8 @@ func NewRouter(log zerolog.Logger, db Pinger, st *store.Store, rep *reports.Serv
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
 
-	h := stationHandlers{log: log, store: st}
-	rh := reportHandlers{stationHandlers: h, reports: rep, trustProxy: trustProxy}
+	h := stationHandlers{log: log, store: d.Store}
+	rh := reportHandlers{stationHandlers: h, reports: d.Reports, trustProxy: d.TrustProxy}
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/stations", h.list)
 		r.Get("/stations/near", h.near)
@@ -56,6 +67,12 @@ func NewRouter(log zerolog.Logger, db Pinger, st *store.Store, rep *reports.Serv
 		r.Get("/connector-types", h.connectorTypes)
 		r.Get("/operators", h.operators)
 		r.Get("/sources", h.sources)
+		// The car list changes only with a release, so browsers may keep it
+		// for an hour.
+		r.Get("/vehicles", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+			writeJSON(w, http.StatusOK, d.Vehicles)
+		})
 	})
 	return r
 }
