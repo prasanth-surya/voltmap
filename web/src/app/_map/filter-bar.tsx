@@ -6,7 +6,7 @@ import { defaultFilters, hasFilters, POWER_STEPS, type Filters } from "@/lib/fil
 import { formatCount, formatDistance } from "@/lib/format";
 import type { Operator } from "@/lib/types";
 import { carName, type Vehicle } from "@/lib/vehicles";
-import { ArrowRightIcon, CarIcon, CheckIcon, CloseIcon, ListIcon, SlidersIcon } from "./icons";
+import { ArrowRightIcon, CarIcon, CheckIcon, ChevronDownIcon, CloseIcon, ListIcon, SlidersIcon } from "./icons";
 
 export type LoadState = "loading" | "ready" | "error";
 
@@ -48,7 +48,7 @@ type Props = {
 
 const control = "h-10 md:h-8 text-[15px] md:text-[13px]";
 const chip = `inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 font-medium transition-colors duration-150 md:px-3 ${control}`;
-const chipOff = "border-border bg-card text-fg hover:border-fg/30";
+const chipOff = "border-transparent bg-surface-2 text-fg hover:bg-surface-3";
 const chipOn = "border-fg bg-fg text-bg";
 
 // FilterBar is the card over the map: what is shown and for which car. The
@@ -103,7 +103,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={onList}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 font-medium transition-colors duration-150 hover:bg-surface-2 ${control}`}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-surface-2 px-3 font-medium transition-colors duration-150 hover:bg-surface-3 ${control}`}
         >
           <ListIcon className="size-[18px] md:size-4" />
           List
@@ -112,12 +112,12 @@ export function FilterBar({
 
       <div className="mt-3 px-4">
         {car ? (
-          <div className="flex items-center gap-1 rounded-xl border border-border py-1 pr-1 pl-1.5">
+          <div className="flex items-center gap-1 rounded-xl bg-surface-2 p-1">
             <button
               type="button"
               onClick={onCar}
               aria-label={`Your car: ${car.make} ${carName(car)}. Change`}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-2"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-3"
             >
               <span className="flex h-9 w-14 shrink-0 items-center justify-center text-fg">
                 <BrandMark make={car.make} size="md" />
@@ -133,7 +133,7 @@ export function FilterBar({
               type="button"
               onClick={() => onChange({ ...filters, car: "", types: [] })}
               aria-label="Remove your car"
-              className="grid size-10 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg md:size-9"
+              className="grid size-10 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-3 hover:text-fg md:size-9"
             >
               <CloseIcon className="size-[18px]" />
             </button>
@@ -142,9 +142,9 @@ export function FilterBar({
           <button
             type="button"
             onClick={onCar}
-            className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-2/50 px-2.5 py-2 text-left transition-colors duration-150 hover:border-fg/30"
+            className="flex w-full items-center gap-3 rounded-xl bg-surface-2 px-2.5 py-2 text-left transition-colors duration-150 hover:bg-surface-3"
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-card text-fg shadow-sm">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-raised text-fg shadow-sm">
               <CarIcon className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -168,7 +168,11 @@ export function FilterBar({
           <CheckIcon className="size-4" />
           Working
         </button>
-        <div role="group" aria-label="Minimum power" className={`flex rounded-full bg-surface-2 p-0.5 max-md:order-last max-md:w-full ${control}`}>
+        <div
+          role="group"
+          aria-label="Minimum power"
+          className={`flex rounded-full bg-track p-0.5 shadow-(--field-inset) max-md:order-last max-md:w-full ${control}`}
+        >
           {POWER_STEPS.map((kw) => {
             const on = filters.minKw === kw;
             return (
@@ -178,7 +182,7 @@ export function FilterBar({
                 aria-pressed={on}
                 onClick={() => onChange({ ...filters, minKw: kw })}
                 className={`rounded-full px-2.5 whitespace-nowrap tabular-nums transition-colors duration-150 max-md:flex-1 md:px-2 ${
-                  on ? "bg-card font-medium text-fg shadow-sm" : "text-muted hover:text-fg"
+                  on ? "bg-raised font-medium text-fg shadow-sm" : "text-muted hover:text-fg"
                 }`}
               >
                 {kw === 0 ? "Any kW" : `${kw}+`}
@@ -191,7 +195,7 @@ export function FilterBar({
           aria-expanded={more}
           aria-controls="more-filters"
           onClick={() => setMore((m) => !m)}
-          className={`${chip} ${more ? "border-fg/40 bg-surface-2 text-fg" : chipOff}`}
+          className={`${chip} ${more ? "border-transparent bg-surface-3 text-fg" : chipOff}`}
         >
           <SlidersIcon className="size-4" />
           Filters
@@ -228,21 +232,24 @@ export function FilterBar({
             <label htmlFor="operator" className="mb-1.5 block text-[13px] font-medium text-muted md:text-xs">
               Operator
             </label>
-            <select
-              id="operator"
-              value={filters.operator}
-              onChange={(e) => onChange({ ...filters, operator: e.target.value })}
-              className={`w-full rounded-lg border border-border bg-card px-2 text-fg ${control}`}
-            >
-              <option value="">All operators</option>
-              {operators
-                .filter((o) => o.stations > 0)
-                .map((o) => (
-                  <option key={o.slug} value={o.slug}>
-                    {o.name} ({formatCount(o.stations)})
-                  </option>
-                ))}
-            </select>
+            <div className="relative">
+              <select
+                id="operator"
+                value={filters.operator}
+                onChange={(e) => onChange({ ...filters, operator: e.target.value })}
+                className={`field w-full appearance-none rounded-lg pr-9 pl-3 text-fg ${control}`}
+              >
+                <option value="">All operators</option>
+                {operators
+                  .filter((o) => o.stations > 0)
+                  .map((o) => (
+                    <option key={o.slug} value={o.slug}>
+                      {o.name} ({formatCount(o.stations)})
+                    </option>
+                  ))}
+              </select>
+              <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted" />
+            </div>
           </div>
         </div>
       )}

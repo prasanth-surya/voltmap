@@ -133,7 +133,7 @@ export function CarPicker({ list, failed, onRetry, current, typeName, onChoose, 
             onChange={(e) => setQuery(e.target.value)}
             placeholder={list ? `Search ${list.vehicles.length} cars, e.g. Nexon 45` : "Search cars"}
             autoComplete="off"
-            className="h-11 w-full rounded-xl border border-transparent bg-surface-2 pr-3.5 pl-10 text-[15px] transition-colors duration-150 placeholder:text-muted hover:bg-surface-3 focus:border-border focus:bg-card md:text-sm"
+            className="field h-11 w-full rounded-xl pr-3.5 pl-10 text-[15px] md:text-sm"
           />
         </div>
       </header>
@@ -276,8 +276,8 @@ function ModelCard({
                 type="button"
                 onClick={() => onChoose(v)}
                 aria-pressed={chosen}
-                className={`flex w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-2.5 text-left transition-colors duration-150 ${
-                  chosen ? "border-fg ring-1 ring-fg" : "border-border hover:border-fg/40"
+                className={`flex w-full items-center gap-3 rounded-xl bg-raised px-3.5 py-2.5 text-left shadow-sm transition-colors duration-150 ${
+                  chosen ? "ring-1 ring-fg/50 ring-inset" : "hover:bg-raised-hover"
                 }`}
               >
                 <span className="min-w-0 flex-1">

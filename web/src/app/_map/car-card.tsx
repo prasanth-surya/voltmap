@@ -53,7 +53,7 @@ export function CarCard({ car: v, typeName, onRemove }: { car: Vehicle; typeName
         <button
           type="button"
           onClick={onRemove}
-          className="h-9 shrink-0 rounded-full border border-border bg-card px-3.5 text-sm font-medium transition-colors duration-150 hover:border-fg/40"
+          className="h-9 shrink-0 rounded-full bg-raised px-3.5 text-sm font-medium shadow-sm transition-colors duration-150 hover:bg-raised-hover"
         >
           Remove
         </button>

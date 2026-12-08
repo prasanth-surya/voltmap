@@ -27,6 +27,14 @@ export function CloseIcon(p: IconProps) {
   );
 }
 
+export function ChevronDownIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M6 9l6 6 6-6" />
+    </Svg>
+  );
+}
+
 export function DirectionsIcon(p: IconProps) {
   return (
     <Svg {...p}>
