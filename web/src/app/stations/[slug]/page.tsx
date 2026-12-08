@@ -10,7 +10,6 @@ import {
   EvidenceList,
   operatorLine,
   placeLine,
-  SourceLinks,
   StationFacts,
   StatusBlock,
 } from "@/components/station-parts";
@@ -120,9 +119,6 @@ async function StationContent({ params }: Pick<PageProps<"/stations/[slug]">, "p
 
         <div className="mt-8">
           <StationFacts station={s} />
-        </div>
-        <div className="mt-6 border-t border-border pt-5">
-          <SourceLinks station={s} />
         </div>
       </div>
     </div>

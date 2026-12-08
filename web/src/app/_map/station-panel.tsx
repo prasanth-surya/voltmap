@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { DirectionsLink } from "@/components/directions-link";
 import { ReportControl } from "@/components/report-control";
 import { ShareButton } from "@/components/share-button";
-import { CarFit, ConnectorList, EvidenceList, operatorLine, placeLine, SourceLinks, StatusBlock } from "@/components/station-parts";
+import { CarFit, ConnectorList, EvidenceList, operatorLine, placeLine, StatusBlock } from "@/components/station-parts";
 import { fetchStation } from "@/lib/browser-api";
 import { formatAccess, formatDate, formatFee } from "@/lib/format";
 import { evidenceRows, formatAgo, pointCode, stateOf } from "@/lib/status";
@@ -190,7 +190,7 @@ function StationDetails({
         )}
       </div>
 
-      <footer className="mt-5 space-y-2 px-1">
+      <footer className="mt-5 px-1">
         <Link
           href={`/stations/${s.slug}`}
           className="inline-flex items-center gap-1.5 text-sm font-medium underline decoration-fg/30 underline-offset-4 hover:decoration-fg"
@@ -198,7 +198,6 @@ function StationDetails({
           Station page
           <ArrowRightIcon className="size-4" />
         </Link>
-        <SourceLinks station={s} />
       </footer>
     </>
   );

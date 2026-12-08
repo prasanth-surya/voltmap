@@ -103,7 +103,6 @@ export function statusHeadline(
   const say = (title: string, detail: string) => ({ state, title, detail });
   const confirmed = evidence.find((e) => e.status === "working" && e.kind !== "listing");
   const failed = evidence.find((e) => e.status === "broken");
-  const by = (e: EvidenceItem) => (e.kind === "report" ? "by a driver" : `on ${formatSource(e.source)}`);
   const lastConfirmed = confirmed
     ? `Last confirmed ${by(confirmed)} ${when(confirmed.observed_at)}.`
     : s.last_confirmed_at
@@ -141,6 +140,7 @@ export function statusHeadline(
   const newest = evidence[0];
   if (!newest) return say("Never confirmed", "No source says whether it works.");
   if (newest.source === "bee") return say("Never confirmed", `On the government BEE list dated ${formatDate(newest.observed_at)}.`);
+  if (newest.source === "ocm") return say("Never confirmed", `Listed by a mapper ${when(newest.observed_at)}.`);
   const verb = newest.source === "osm" ? "Mapped" : "Listed";
   return say("Never confirmed", `${verb} on ${formatSource(newest.source)} ${when(newest.observed_at)}.`);
 }
@@ -163,23 +163,33 @@ export function evidenceRows(items: EvidenceItem[]): { line: string; at: string;
   return rows;
 }
 
+// by says who stood behind a piece of evidence. Open Charge Map is credited
+// on the map and the data page; next to a station, what matters is that a
+// driver or a mapper said it.
+function by(e: EvidenceItem): string {
+  if (e.kind === "report" || e.kind === "checkin") return "by a driver";
+  if (e.source === "ocm") return "by a mapper";
+  return `on ${formatSource(e.source)}`;
+}
+
 export function evidenceLine(e: EvidenceItem): string {
-  const src = formatSource(e.source);
+  const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
   if (e.kind === "report") {
     if (e.status === "working") return "A driver charged here";
     const p = problem(e.note);
-    return p?.sentence ? `A driver couldn’t charge: ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}` : "A driver couldn’t charge";
+    return p?.sentence ? `A driver couldn’t charge: ${lower(p.label)}` : "A driver couldn’t charge";
   }
   if (e.kind === "checkin") {
-    const what = e.note ?? (e.status === "working" ? "Charged" : "Could not charge");
-    return `Driver on ${src}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`;
+    return `A driver checked in: ${lower(e.note ?? (e.status === "working" ? "Charged" : "Could not charge"))}`;
   }
   if (e.kind === "listing") {
     if (e.source === "bee") return "On the government BEE list";
-    return `${e.source === "osm" ? "Mapped" : "Listed"} on ${src}`;
+    if (e.source === "ocm") return "Listed by a mapper";
+    return `${e.source === "osm" ? "Mapped" : "Listed"} on ${formatSource(e.source)}`;
   }
-  if (e.note) return `${e.note} on ${src}`;
-  return e.status === "working" ? `Marked working on ${src}` : `Marked not working on ${src}`;
+  const marked = e.status === "working" ? "Marked working" : "Marked not working";
+  if (e.source === "ocm") return `${marked} ${by(e)}`;
+  return e.note ? `${e.note} ${by(e)}` : `${marked} ${by(e)}`;
 }
 
 // Map colours. MapLibre needs hex, so these are the --ok and --bad tokens

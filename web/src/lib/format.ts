@@ -26,9 +26,9 @@ export function formatDate(iso: string): string {
   return dates.format(new Date(iso));
 }
 
-// Written to follow "on": "on Open Charge Map", "on the BEE list".
+// Written to follow "on": "on OpenStreetMap", "on the BEE list". Open
+// Charge Map is not named next to stations; see by in status.ts.
 const sourceNames: Record<string, string> = {
-  ocm: "Open Charge Map",
   osm: "OpenStreetMap",
   bee: "the BEE list",
   delhi: "Delhi EV",

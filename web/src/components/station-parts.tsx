@@ -170,33 +170,6 @@ export function StationFacts({ station: s }: { station: Station }) {
   );
 }
 
-const editNames: Record<string, string> = { ocm: "Open Charge Map", osm: "OpenStreetMap" };
-
-// SourceLinks sends people to the open sources for anything wrong with
-// the listing itself, where a fix reaches every app that uses them.
-export function SourceLinks({ station }: { station: Station }) {
-  if (station.links.length === 0) return null;
-  return (
-    <p className="text-sm text-muted">
-      Wrong place, plugs or name? Fix it on{" "}
-      {station.links.map((l, i) => (
-        <span key={l.url}>
-          {i > 0 && " or "}
-          <a
-            href={l.url}
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-fg underline decoration-fg/30 underline-offset-4 hover:decoration-fg"
-          >
-            {editNames[l.source] ?? l.source}
-          </a>
-        </span>
-      ))}
-      .
-    </p>
-  );
-}
-
 export function placeLine(s: Station): string {
   return formatPlace(s);
 }

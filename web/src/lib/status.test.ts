@@ -54,11 +54,11 @@ describe("statusHeadline", () => {
       [ev({ source: "osm", kind: "listing", observed_at: "2026-12-01T00:00:00Z" }), ev({})],
       ago,
     );
-    expect(h).toEqual({ state: "working", title: "Working", detail: "Confirmed on Open Charge Map 12 days ago." });
+    expect(h).toEqual({ state: "working", title: "Working", detail: "Confirmed by a mapper 12 days ago." });
   });
   it("reads with a plain date on the station page", () => {
     const h = statusHeadline({ ...base, summary: "likely_working", state: "working" }, [ev({})], onDate);
-    expect(h.detail).toBe("Confirmed on Open Charge Map on 25 Nov 2026.");
+    expect(h.detail).toBe("Confirmed by a mapper on 25 Nov 2026.");
   });
   it("says a driver confirmed it", () => {
     const h = statusHeadline(
@@ -70,11 +70,11 @@ describe("statusHeadline", () => {
   });
   it("names a confirmation that has lapsed", () => {
     const h = statusHeadline({ ...base, summary: "unknown", state: "lapsed" }, [ev({ observed_at: "2026-05-01T00:00:00Z" })], ago);
-    expect(h).toEqual({ state: "lapsed", title: "Not confirmed recently", detail: "Last confirmed on Open Charge Map 7 months ago." });
+    expect(h).toEqual({ state: "lapsed", title: "Not confirmed recently", detail: "Last confirmed by a mapper 7 months ago." });
   });
   it("says when the last confirmation is over a year old", () => {
     const h = statusHeadline({ ...base, summary: "unknown", state: "stale" }, [ev({ observed_at: "2024-06-01T00:00:00Z" })], ago);
-    expect(h).toEqual({ state: "stale", title: "Not confirmed in over a year", detail: "Last confirmed on Open Charge Map 2 years ago." });
+    expect(h).toEqual({ state: "stale", title: "Not confirmed in over a year", detail: "Last confirmed by a mapper 2 years ago." });
   });
   it("falls back on the date alone when the confirmation is not in the evidence sent", () => {
     const h = statusHeadline({ ...base, summary: "unknown", state: "stale", last_confirmed_at: "2024-06-01T00:00:00Z" }, [], ago);
@@ -103,6 +103,8 @@ describe("statusHeadline", () => {
   it("says where a never-confirmed station is listed", () => {
     const osm = statusHeadline({ ...base, summary: "unknown", state: "never" }, [ev({ source: "osm", kind: "listing", observed_at: "2024-06-01T00:00:00Z" })], ago);
     expect(osm.detail).toBe("Mapped on OpenStreetMap 2 years ago.");
+    const ocm = statusHeadline({ ...base, summary: "unknown", state: "never" }, [ev({ source: "ocm", kind: "listing", observed_at: "2024-06-01T00:00:00Z" })], ago);
+    expect(ocm.detail).toBe("Listed by a mapper 2 years ago.");
     expect(statusHeadline({ ...base, summary: "unknown", state: "never" }, [], ago).detail).toBe("No source says whether it works.");
   });
   it("keeps an old failure visible", () => {
@@ -111,7 +113,7 @@ describe("statusHeadline", () => {
       [ev({ status: "broken", observed_at: "2026-09-01T12:00:00Z" })],
       ago,
     );
-    expect(h).toEqual({ state: "last_broken", title: "Last reported not working", detail: "Reported not working on Open Charge Map 3 months ago." });
+    expect(h).toEqual({ state: "last_broken", title: "Last reported not working", detail: "Reported not working by a mapper 3 months ago." });
   });
   it("says what went wrong for a driver", () => {
     const h = statusHeadline(
@@ -125,12 +127,12 @@ describe("statusHeadline", () => {
 
 describe("evidenceLine", () => {
   it.each([
-    [{ source: "ocm", kind: "verified", status: "working" }, "Marked working on Open Charge Map"],
-    [{ source: "ocm", kind: "verified", status: "broken" }, "Marked not working on Open Charge Map"],
+    [{ source: "ocm", kind: "verified", status: "working" }, "Marked working by a mapper"],
+    [{ source: "ocm", kind: "verified", status: "broken" }, "Marked not working by a mapper"],
     [{ source: "bee", kind: "listing", status: "working" }, "On the government BEE list"],
     [{ source: "osm", kind: "listing", status: "working" }, "Mapped on OpenStreetMap"],
-    [{ source: "ocm", kind: "listing", status: "working" }, "Listed on Open Charge Map"],
-    [{ source: "ocm", kind: "checkin", status: "working", note: "Charged successfully" }, "Driver on Open Charge Map: charged successfully"],
+    [{ source: "ocm", kind: "listing", status: "working" }, "Listed by a mapper"],
+    [{ source: "ocm", kind: "checkin", status: "working", note: "Charged successfully" }, "A driver checked in: charged successfully"],
     [{ source: "osm", kind: "verified", status: "working", note: "Checked by a mapper" }, "Checked by a mapper on OpenStreetMap"],
     [{ source: "driver", kind: "report", status: "working" }, "A driver charged here"],
     [{ source: "driver", kind: "report", status: "broken", note: "offline" }, "A driver couldn’t charge: charger off or offline"],
