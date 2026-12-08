@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection } from "geojson";
-import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
+import type { GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature, PointLike } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { loadMapLibre, MAP_STYLES as STYLES } from "@/lib/maplibre";
 import { pointStatus, STATUS_COLORS } from "@/lib/status";
@@ -13,6 +13,11 @@ const ATTRIBUTION =
 
 // Below this zoom every station is a dot; from it, a pin with its full status.
 const PIN_ZOOM = 9;
+
+// Dots and pins are small, so a pointer within this many pixels of one is on
+// it: a little for a mouse, more for a finger. The nearest station wins.
+const REACH = { mouse: 9, touch: 16 };
+const HOVER_LAYERS = ["station-dot-hover", "station-pin-hover"];
 
 type Theme = "light" | "dark";
 
@@ -87,6 +92,22 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
   // Confirmed and failing stations draw on top; never-confirmed ones under.
   const order = ["match", state, "working", 5, "broken", 4, "last_broken", 3, "lapsed", 2, "stale", 1, 0];
 
+  // Sizes, with room added for the ring that marks the station under the
+  // pointer.
+  const dotRadius = (pad: number) => [
+    "interpolate", ["linear"], ["zoom"],
+    4, ["+", pad, ["match", state, "working", 2.6, ["broken", "last_broken"], 2.2, "lapsed", 2, "stale", 1.6, 1.3]],
+    8.99, ["+", pad, ["match", state, "working", 4.2, ["broken", "last_broken"], 3.4, "lapsed", 3.2, "stale", 2.6, 2.2]],
+  ];
+  const fast = ["get", "fast"];
+  const size = (slow: number, quick: number) => ["*", ["case", fast, quick, slow], ["match", state, "never", 0.85, 1]];
+  const pinRadius = (pad: number) => [
+    "interpolate", ["linear"], ["zoom"],
+    PIN_ZOOM, ["+", pad, size(4.6, 7.8)],
+    12, ["+", pad, size(5.8, 9.9)],
+    15, ["+", pad, size(7, 12)],
+  ];
+
   // At country zoom, a dot whose colour says what is known and whose
   // strength says how fresh: never-confirmed listings fade into a haze.
   map.addLayer({
@@ -98,11 +119,7 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
     paint: {
       "circle-color": ["match", state, ["working", "lapsed"], c.ok, ["broken", "last_broken"], c.bad, c.grey] as never,
       "circle-opacity": ["match", state, ["lapsed", "stale"], 0.55, "never", 0.3, 1] as never,
-      "circle-radius": [
-        "interpolate", ["linear"], ["zoom"],
-        4, ["match", state, "working", 2.6, ["broken", "last_broken"], 2.2, "lapsed", 2, "stale", 1.6, 1.3],
-        8.99, ["match", state, "working", 4.2, ["broken", "last_broken"], 3.4, "lapsed", 3.2, "stale", 2.6, 2.2],
-      ] as never,
+      "circle-radius": dotRadius(0) as never,
       "circle-stroke-width": ["match", state, ["working", "broken", "last_broken"], 0.75, 0] as never,
       "circle-stroke-color": c.halo,
     },
@@ -110,8 +127,6 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
 
   // Closer in, pins. Filled: confirmed now. Ring: green if it worked within
   // the year, grey if longer ago, faint if nobody ever confirmed it.
-  const fast = ["get", "fast"];
-  const size = (slow: number, quick: number) => ["*", ["case", fast, quick, slow], ["match", state, "never", 0.85, 1]];
   map.addLayer({
     id: "station-pins",
     type: "circle",
@@ -123,7 +138,7 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
       "circle-stroke-color": ["match", state, ["working", "broken"], c.halo, "lapsed", c.ok, "last_broken", c.bad, c.grey] as never,
       "circle-stroke-width": ["match", state, ["working", "broken", "never"], 1.5, 2] as never,
       "circle-stroke-opacity": ["match", state, "never", 0.55, 1] as never,
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], PIN_ZOOM, size(4.6, 7.8), 12, size(5.8, 9.9), 15, size(7, 12)] as never,
+      "circle-radius": pinRadius(0) as never,
     },
   });
 
@@ -142,6 +157,28 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
     paint: { "icon-color": ["match", state, "broken", c.halo, c.bad] as never },
   });
 
+  // A thin ring around the station under the pointer: what a click opens.
+  const ink = theme === "dark" ? "#e6e8eb" : "#1b1f27";
+  for (const [id, radius, zoom] of [
+    ["station-dot-hover", dotRadius(3.5), { maxzoom: PIN_ZOOM }],
+    ["station-pin-hover", pinRadius(3), { minzoom: PIN_ZOOM }],
+  ] as const) {
+    map.addLayer({
+      id,
+      type: "circle",
+      source: "stations",
+      ...zoom,
+      filter: ["==", ["get", "slug"], ""],
+      paint: {
+        "circle-radius": radius as never,
+        "circle-color": "transparent",
+        "circle-stroke-width": 2,
+        "circle-stroke-color": ink,
+        "circle-stroke-opacity": 0.6,
+      },
+    });
+  }
+
   map.addLayer({
     id: "station-selected",
     type: "circle",
@@ -151,7 +188,7 @@ function addLayers(map: MapLibreMap, theme: Theme, data: FeatureCollection, sele
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 9, 10, 12, 15, 17],
       "circle-color": "transparent",
       "circle-stroke-width": 3,
-      "circle-stroke-color": theme === "dark" ? "#e6e8eb" : "#1b1f27",
+      "circle-stroke-color": ink,
     },
   });
 }
@@ -221,28 +258,78 @@ export function MapCanvas({ points, selected, onSelect, onLocate, onView, panelO
       m.on("load", report);
       m.on("moveend", report);
 
-      m.on("click", "station-dots", (e: MapLayerMouseEvent) => {
-        const f = e.features?.[0];
+      // The station nearest the pointer, if one is within reach.
+      const pick = (at: { x: number; y: number }, reach: number) => {
+        const box: [PointLike, PointLike] = [
+          [at.x - reach, at.y - reach],
+          [at.x + reach, at.y + reach],
+        ];
+        let best: MapGeoJSONFeature | undefined;
+        let bestDistance = Infinity;
+        for (const f of m.queryRenderedFeatures(box, { layers: ["station-dots", "station-pins"].filter((id) => m.getLayer(id)) })) {
+          if (f.geometry.type !== "Point") continue;
+          const p = m.project(f.geometry.coordinates as [number, number]);
+          const d = Math.hypot(p.x - at.x, p.y - at.y);
+          // Ties go to the first hit, the one drawn on top.
+          if (d < bestDistance) {
+            best = f;
+            bestDistance = d;
+          }
+        }
+        return best;
+      };
+
+      let hovered: string | null = null;
+      const hover = (f: MapGeoJSONFeature | undefined) => {
+        const slug = (f?.properties.slug as string | undefined) ?? null;
+        if (slug === hovered) return;
+        hovered = slug;
+        m.getCanvas().style.cursor = slug ? "pointer" : "";
+        for (const id of HOVER_LAYERS) if (m.getLayer(id)) m.setFilter(id, ["==", ["get", "slug"], slug ?? ""]);
+      };
+      m.on("style.load", () => (hovered = null));
+
+      // Hover is for a mouse; one pick per frame however fast it moves.
+      const mouse = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+      let pointer: { x: number; y: number } | null = null;
+      let frame = 0;
+      const repick = () => {
+        if (frame || !pointer) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (pointer && !cancelled) hover(pick(pointer, REACH.mouse));
+        });
+      };
+      if (mouse) {
+        m.on("mousemove", (e) => {
+          // While dragging, MapLibre's grabbing hand stays.
+          if (e.originalEvent.buttons) return;
+          pointer = e.point;
+          repick();
+        });
+        m.on("mouseout", () => {
+          pointer = null;
+          hover(undefined);
+        });
+        m.on("dragstart", () => hover(undefined));
+        // A wheel zoom moves stations under a still pointer.
+        m.on("moveend", repick);
+      }
+
+      m.on("click", (e) => {
+        const touch = (e.originalEvent as PointerEvent).pointerType === "touch" || !mouse;
+        const f = pick(e.point, touch ? REACH.touch : REACH.mouse);
         if (!f || f.geometry.type !== "Point") return;
-        m.easeTo({ center: f.geometry.coordinates as [number, number], zoom: 11 });
-      });
-      m.on("click", "station-pins", (e: MapLayerMouseEvent) => {
-        const f = e.features?.[0];
-        if (!f || f.geometry.type !== "Point") return;
+        const center = f.geometry.coordinates as [number, number];
+        if (f.layer.id === "station-dots") {
+          m.easeTo({ center, zoom: 11 });
+          return;
+        }
         const slug = f.properties.slug as string;
         focused.current = slug;
-        m.easeTo({
-          center: f.geometry.coordinates as [number, number],
-          zoom: Math.max(m.getZoom(), 13),
-          padding: panelPadding(true),
-          duration: 400,
-        });
+        m.easeTo({ center, zoom: Math.max(m.getZoom(), 13), padding: panelPadding(true), duration: 400 });
         latest.current.onSelect(slug);
       });
-      for (const layer of ["station-dots", "station-pins"]) {
-        m.on("mouseenter", layer, () => (m.getCanvas().style.cursor = "pointer"));
-        m.on("mouseleave", layer, () => (m.getCanvas().style.cursor = ""));
-      }
     })();
 
     const onTheme = () => {
