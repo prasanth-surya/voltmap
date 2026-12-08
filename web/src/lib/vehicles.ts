@@ -64,6 +64,58 @@ export function bestCharge(v: Vehicle, connectors: Connector[]): (Charge & { typ
   return best;
 }
 
+// A model's versions together, as one card in the car picker.
+export type ModelGroup = {
+  key: string;
+  make: string;
+  model: string;
+  cars: Vehicle[]; // on sale first, then by battery, smallest first
+  onSale: boolean; // any version is on sale
+  years: string; // "2017–2021" for a model no longer sold, otherwise ""
+  fleet: boolean; // every version is sold to fleets only
+};
+
+const span = (cars: Vehicle[]) => {
+  const starts = cars.map((c) => Number(c.years.slice(0, 4))).filter(Boolean);
+  const ends = cars.map((c) => Number(c.years.split("-")[1])).filter(Boolean);
+  if (!starts.length) return "";
+  const from = Math.min(...starts);
+  const to = ends.length === cars.length ? Math.max(...ends) : 0;
+  return to && to !== from ? `${from}–${to}` : String(from);
+};
+
+export function groupModels(cars: Vehicle[]): ModelGroup[] {
+  const groups = new Map<string, Vehicle[]>();
+  for (const c of cars) groups.set(`${c.make}|${c.model}`, [...(groups.get(`${c.make}|${c.model}`) ?? []), c]);
+  return [...groups.entries()]
+    .map(([key, list]) => {
+      const sorted = [...list].sort(
+        (a, b) => Number(b.on_sale) - Number(a.on_sale) || (a.battery_kwh ?? 0) - (b.battery_kwh ?? 0),
+      );
+      const onSale = sorted.some((c) => c.on_sale);
+      return {
+        key,
+        make: sorted[0].make,
+        model: sorted[0].model,
+        cars: sorted,
+        onSale,
+        years: onSale ? "" : span(sorted),
+        fleet: sorted.every((c) => c.fleet_only),
+      };
+    })
+    .sort((a, b) => Number(b.onSale) - Number(a.onSale) || a.model.localeCompare(b.model, "en", { numeric: true }));
+}
+
+// matchCars keeps the cars whose make, model and variant contain every word
+// of the query.
+export function matchCars(cars: Vehicle[], query: string): Vehicle[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return cars.filter((c) => {
+    const text = `${c.make} ${c.model} ${c.variant} ${c.trims ?? ""}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
 // The browser remembers the driver's car between visits. Nothing leaves
 // the browser; storage that is blocked just means choosing again.
 const KEY = "voltmap:car";

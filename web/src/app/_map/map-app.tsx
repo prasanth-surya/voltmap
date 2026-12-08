@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchConnectorTypes, fetchOperators, fetchPoints, fetchVehicles } from "@/lib/browser-api";
@@ -7,12 +8,14 @@ import { emptyFilters, filtersToParams, parseFilters, pointsQuery, type Filters 
 import { nearestPoint } from "@/lib/geo";
 import type { ConnectorType, Operator, Point } from "@/lib/types";
 import { rememberCar, rememberedCar, type Vehicle, type VehicleList } from "@/lib/vehicles";
-import { CarPanel } from "./car-panel";
 import { FilterBar, type LoadState } from "./filter-bar";
 import { Legend } from "./legend";
 import { MapCanvas, type View } from "./map-canvas";
 import { NearbyList, type Origin } from "./nearby-list";
 import { StationPanel } from "./station-panel";
+
+// The car picker carries every make's logo, so it loads when first opened.
+const CarPicker = dynamic(() => import("./car-picker").then((m) => m.CarPicker), { ssr: false });
 
 // Filters and the open station live in the query string so a view can be
 // shared; the map position lives in the hash, written by MapLibre.
@@ -151,14 +154,14 @@ export function MapApp() {
       : null;
 
   return (
-    <main className="fixed inset-0 overflow-hidden bg-bg" data-panel={selected || listOpen || carOpen ? "open" : undefined}>
+    <main className="fixed inset-0 overflow-hidden bg-bg" data-panel={selected || listOpen ? "open" : undefined}>
       <MapCanvas
         points={points}
         selected={selected}
         onSelect={select}
         onLocate={onLocate}
         onView={setView}
-        panelOpen={selected !== null || listOpen || carOpen}
+        panelOpen={selected !== null || listOpen}
       />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 p-3 md:p-4">
@@ -174,19 +177,14 @@ export function MapApp() {
           onShowNearest={() => nearest && select(nearest.slug)}
           state={state}
           onRetry={() => setAttempt((n) => n + 1)}
-          // One panel at a time: opening the list or the car panel closes
-          // an open station, which would otherwise sit in front of it.
+          // One side panel at a time: opening the list closes an open
+          // station, which would otherwise sit in front of it.
           onList={() => {
             if (selected) close();
-            setCarOpen(false);
             setListOpen((o) => (selected ? true : !o));
           }}
           car={car}
-          onCar={() => {
-            if (selected) close();
-            setListOpen(false);
-            setCarOpen((o) => (selected ? true : !o));
-          }}
+          onCar={() => setCarOpen(true)}
         />
       </div>
 
@@ -209,7 +207,7 @@ export function MapApp() {
         </div>
       )}
 
-      <div className={`pointer-events-none absolute bottom-3 left-3 z-10 md:bottom-4 md:left-4 ${selected || listOpen || carOpen ? "hidden md:block" : ""}`}>
+      <div className={`pointer-events-none absolute bottom-3 left-3 z-10 md:bottom-4 md:left-4 ${selected || listOpen ? "hidden md:block" : ""}`}>
         <Legend />
       </div>
 
@@ -222,8 +220,20 @@ export function MapApp() {
           onClose={close}
           onStatus={onStatus}
         />
-      ) : carOpen ? (
-        <CarPanel
+      ) : (
+        listOpen &&
+        origin && (
+          <NearbyList
+            origin={origin}
+            filters={filters}
+            onPick={select}
+            onClearFilters={() => changeFilters(emptyFilters)}
+            onClose={() => setListOpen(false)}
+          />
+        )
+      )}
+      {carOpen && (
+        <CarPicker
           list={cars.list}
           failed={cars.failed}
           onRetry={() => {
@@ -236,17 +246,6 @@ export function MapApp() {
           onRemove={removeCar}
           onClose={() => setCarOpen(false)}
         />
-      ) : (
-        listOpen &&
-        origin && (
-          <NearbyList
-            origin={origin}
-            filters={filters}
-            onPick={select}
-            onClearFilters={() => changeFilters(emptyFilters)}
-            onClose={() => setListOpen(false)}
-          />
-        )
       )}
     </main>
   );
