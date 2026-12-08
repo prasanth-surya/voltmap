@@ -108,7 +108,8 @@ export function StationPanel({ slug, connectorTypes, car, onClose, onStatus }: P
   );
 }
 
-// Section labels, as in the car picker.
+// Cards and their labels, as in the car picker.
+const card = "rounded-2xl bg-surface-2 p-4";
 const label = "text-xs font-semibold tracking-wide text-muted uppercase";
 
 // History dates: how long ago while that is still short, then the date.
@@ -149,13 +150,7 @@ function StationDetails({
         )}
       </header>
 
-      <div className="mt-4">
-        <StatusBlock station={s} when={(iso) => formatAgo(iso)}>
-          <ReportControl station={s} onChange={onChange} />
-        </StatusBlock>
-      </div>
-
-      <div className="mt-3 flex gap-2">
+      <div className="mt-4 flex gap-2">
         <DirectionsLink to={s} name={s.name} className={`${button} flex-1 bg-fg text-bg hover:bg-fg/85`}>
           <DirectionsIcon className="size-[18px]" />
           Directions
@@ -163,33 +158,39 @@ function StationDetails({
         <ShareButton title={s.name} path={`/stations/${s.slug}`} className={`${button} bg-surface-2 hover:bg-surface-3`} />
       </div>
 
-      <section aria-labelledby="plugs-label" className="mt-6">
-        <h3 id="plugs-label" className={label}>
-          Plugs
-        </h3>
-        {car && (
-          <div className="mt-2.5">
-            <CarFit station={s} car={car} />
-          </div>
-        )}
-        <ConnectorList station={s} types={connectorTypes} car={car} />
-        {s.fee_text && (
-          <p className="mt-2 text-sm">
-            <span className="text-muted">Cost</span> {formatFee(s.fee_text)}
-          </p>
-        )}
-      </section>
+      <div className="mt-4 space-y-3">
+        <StatusBlock station={s} when={(iso) => formatAgo(iso)}>
+          <ReportControl station={s} onChange={onChange} />
+        </StatusBlock>
 
-      {evidenceRows(s.evidence).length > 1 && (
-        <section aria-labelledby="history-label" className="mt-6">
-          <h3 id="history-label" className={label}>
-            History
+        <section aria-labelledby="plugs-label" className={card}>
+          <h3 id="plugs-label" className={label}>
+            Plugs
           </h3>
-          <EvidenceList items={s.evidence} limit={4} when={historyWhen} />
+          {car && (
+            <div className="mt-3">
+              <CarFit station={s} car={car} />
+            </div>
+          )}
+          <ConnectorList station={s} types={connectorTypes} car={car} bare />
+          {s.fee_text && (
+            <p className="mt-3 border-t border-fg/10 pt-3 text-sm">
+              <span className="text-muted">Cost</span> {formatFee(s.fee_text)}
+            </p>
+          )}
         </section>
-      )}
 
-      <footer className="mt-6 space-y-2 border-t border-border pt-4">
+        {evidenceRows(s.evidence).length > 1 && (
+          <section aria-labelledby="history-label" className={card}>
+            <h3 id="history-label" className={label}>
+              History
+            </h3>
+            <EvidenceList items={s.evidence} limit={4} when={historyWhen} />
+          </section>
+        )}
+      </div>
+
+      <footer className="mt-5 space-y-2 px-1">
         <Link
           href={`/stations/${s.slug}`}
           className="inline-flex items-center gap-1.5 text-sm font-medium underline decoration-fg/30 underline-offset-4 hover:decoration-fg"

@@ -30,7 +30,7 @@ export function StatusBlock({
 }) {
   const h = statusHeadline(station.status, station.evidence, when);
   return (
-    <div className={`rounded-xl px-3.5 py-3 ${tint[h.state]}`}>
+    <div className={`rounded-2xl p-4 ${tint[h.state]}`}>
       <div className="flex gap-3">
         <StatusMark state={h.state} className="mt-[3px] size-3.5" />
         <div className="min-w-0 text-sm">
@@ -99,15 +99,27 @@ export function CarFit({ station, car }: { station: Station; car: Vehicle }) {
   );
 }
 
-export function ConnectorList({ station, types, car }: { station: Station; types: ConnectorType[]; car?: Vehicle | null }) {
+// ConnectorList is the station's plugs, in a box of their own, or bare
+// rows when it already sits inside a card.
+export function ConnectorList({
+  station,
+  types,
+  car,
+  bare = false,
+}: {
+  station: Station;
+  types: ConnectorType[];
+  car?: Vehicle | null;
+  bare?: boolean;
+}) {
   const name = (code: string) => types.find((t) => t.code === code)?.name ?? code;
   if (station.connectors.length === 0) {
     return <p className="mt-2 text-sm text-muted">No plug details listed.</p>;
   }
   return (
-    <ul className="mt-2 divide-y divide-border rounded-xl border border-border">
+    <ul className={bare ? "mt-1 divide-y divide-fg/10" : "mt-2 divide-y divide-border rounded-xl border border-border"}>
       {station.connectors.map((c) => (
-        <ConnectorRow key={c.id} c={c} name={name(c.type)} car={car ?? null} />
+        <ConnectorRow key={c.id} c={c} name={name(c.type)} car={car ?? null} pad={bare ? "py-2.5 last:pb-0" : "px-3.5 py-2.5"} />
       ))}
     </ul>
   );
@@ -115,12 +127,12 @@ export function ConnectorList({ station, types, car }: { station: Station; types
 
 // A plug: its type and current, its power and count. With a car chosen, a
 // tick marks the plugs it fits; the rest are dimmed.
-function ConnectorRow({ c, name, car }: { c: Station["connectors"][number]; name: string; car: Vehicle | null }) {
+function ConnectorRow({ c, name, car, pad }: { c: Station["connectors"][number]; name: string; car: Vehicle | null; pad: string }) {
   const fit = car ? chargeOn(car, c) : null;
   const current = c.current === "unknown" ? "" : c.current.toUpperCase();
   const limited = fit?.fits && fit.kw !== null && c.power_kw !== null && fit.kw < c.power_kw;
   return (
-    <li className={`flex items-center gap-3 px-3.5 py-2.5 ${fit && !fit.fits ? "text-muted" : ""}`}>
+    <li className={`flex items-center gap-3 ${pad} ${fit && !fit.fits ? "text-muted" : ""}`}>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-sm font-medium">
           {name}
