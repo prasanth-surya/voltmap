@@ -1,4 +1,4 @@
-import { nearQuery, pointsQuery, type Filters } from "./filters";
+import { nearQuery, type Filters } from "./filters";
 import { deviceId, type Outcome } from "./report";
 import type { Problem } from "./status";
 import type { ConnectorType, Operator, Point, Station, StationSummary } from "./types";
@@ -14,9 +14,11 @@ async function getJSON<T>(path: string, signal?: AbortSignal, cache?: RequestCac
   return res.json() as Promise<T>;
 }
 
-// fetchPoints loads a pin for every matching station in India.
-export async function fetchPoints(f: Filters, signal?: AbortSignal): Promise<Point[]> {
-  return (await getJSON<{ points: Point[] }>(`/stations/points?${pointsQuery(f)}`, signal)).points;
+// fetchPoints loads a pin for every station in India matching query, a
+// pointsQuery. It takes the query as built: reading filters back out of it
+// would lose working-only being off, which the query leaves unsaid.
+export async function fetchPoints(query: string, signal?: AbortSignal): Promise<Point[]> {
+  return (await getJSON<{ points: Point[] }>(`/stations/points?${query}`, signal)).points;
 }
 
 // fetchNear lists the nearest matching stations to a point.

@@ -52,7 +52,7 @@ export function MapApp() {
   const key = `${query}#${attempt}`;
   useEffect(() => {
     const ctrl = new AbortController();
-    fetchPoints(parseFilters(new URLSearchParams(query)), ctrl.signal)
+    fetchPoints(query, ctrl.signal)
       .then((points) => setResult({ key, points, failed: false }))
       .catch(() => {
         if (!ctrl.signal.aborted) setResult((r) => ({ ...r, key, failed: true }));
