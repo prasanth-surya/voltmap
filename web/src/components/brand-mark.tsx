@@ -9,6 +9,9 @@ const MARK = {
   sm: { h: 14, w: 36, text: null },
 };
 
+// A wide logo is a wordmark: it spells the make's name.
+export const isWordmark = (make: string) => (BRAND_LOGOS[make]?.aspect ?? 1) >= 2;
+
 export function BrandMark({ make, size }: { make: string; size: keyof typeof MARK }) {
   const logo = BRAND_LOGOS[make];
   const { h, w, text } = MARK[size];

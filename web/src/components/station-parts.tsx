@@ -1,6 +1,6 @@
 // Pieces of a station shown both in the map panel and on the station page.
 
-import { formatAccess, formatDate, formatFee, formatPlace, formatPower, formatSource } from "@/lib/format";
+import { formatAccess, formatDate, formatFee, formatPlace, formatPower } from "@/lib/format";
 import { evidenceLine, statusHeadline, type DisplayStatus } from "@/lib/status";
 import type { ConnectorType, Station } from "@/lib/types";
 import { bestCharge, carName, chargeOn, type Vehicle } from "@/lib/vehicles";
@@ -131,15 +131,10 @@ function ConnectorRow({ c, name, car }: { c: Station["connectors"][number]; name
   );
 }
 
-// Source names as a label, not after "on".
-const sourceLabels: Record<string, string> = { bee: "Government BEE list" };
-const sourceLabel = (s: string) => sourceLabels[s] ?? formatSource(s);
 
+// StationFacts is who can use the station and what it costs. Where the data
+// comes from is in the evidence list and the edit links, not repeated here.
 export function StationFacts({ station: s }: { station: Station }) {
-  // The source's date only adds something when it is not the evidence date
-  // already shown above.
-  const newest = s.evidence[0]?.observed_at.slice(0, 10);
-  const updated = s.source_updated_at && s.source_updated_at.slice(0, 10) !== newest ? s.source_updated_at : null;
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
       <dt className="text-muted">Access</dt>
@@ -150,11 +145,6 @@ export function StationFacts({ station: s }: { station: Station }) {
           <dd className="break-words">{formatFee(s.fee_text)}</dd>
         </>
       )}
-      <dt className="text-muted">Source</dt>
-      <dd>
-        {s.sources.map(sourceLabel).join(", ")}
-        {updated && <span className="text-muted">, updated {formatDate(updated)}</span>}
-      </dd>
     </dl>
   );
 }
