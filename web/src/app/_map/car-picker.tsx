@@ -150,7 +150,9 @@ export function CarPicker({ list, failed, onRetry, current, typeName, onChoose, 
                     onClick={() => open(m.name)}
                     className="flex h-full w-full flex-col items-center gap-2 rounded-2xl border border-border px-2 pt-4 pb-3 text-center transition-colors duration-150 hover:border-fg/30 hover:bg-surface-2"
                   >
-                    <BrandMark make={m.name} size="lg" />
+                    <span className="flex h-10 items-center">
+                      <BrandMark make={m.name} size="lg" />
+                    </span>
                     <span className="text-[13px] leading-tight font-medium">{m.name}</span>
                     <span className="text-xs text-muted">
                       {m.models} {m.models === 1 ? "model" : "models"}
@@ -280,26 +282,34 @@ function ModelCard({
   );
 }
 
-// Makes Simple Icons has no logo for get their initials in a circle, at
-// the same size so the grid stays even. Too small to read, they're left out.
-const INITIALS: Record<string, string> = { BYD: "BYD", DENZA: "DZ", "Mercedes-Benz": "MB", VinFast: "VF" };
-
-// Logos that are wordmarks, unreadable at icon size, get initials too.
-const WORDMARKS = new Set(["Mahindra"]);
-
+// Each size fits a logo into a slot: wide wordmarks use the width, emblems
+// the height. Makes with no free logo (Lotus, DENZA) get their initials in a
+// circle the height of the slot; too small to read, they're left out.
 const MARK = {
-  lg: { box: "size-10", text: ["text-lg", "text-sm", "text-xs"] },
-  md: { box: "size-7", text: ["text-sm", "text-[11px]", "text-[9px]"] },
-  sm: { box: "size-3.5", text: null },
+  lg: { h: 40, w: 84, text: ["text-lg", "text-sm", "text-xs"] },
+  md: { h: 28, w: 64, text: ["text-sm", "text-[11px]", "text-[9px]"] },
+  sm: { h: 14, w: 36, text: null },
 };
 
+const INITIALS: Record<string, string> = { DENZA: "DZ" };
+
 function BrandMark({ make, size }: { make: string; size: keyof typeof MARK }) {
-  const logo = WORDMARKS.has(make) ? undefined : BRAND_LOGOS[make];
-  const { box, text } = MARK[size];
+  const logo = BRAND_LOGOS[make];
+  const { h, w, text } = MARK[size];
   if (logo) {
+    const height = Math.min(h, w / logo.aspect);
     return (
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={`shrink-0 ${box}`}>
-        <path d={logo} />
+      <svg
+        viewBox={logo.viewBox}
+        width={Math.round(height * logo.aspect)}
+        height={Math.round(height)}
+        fill="currentColor"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        {logo.paths.map((p, i) => (
+          <path key={i} d={p.d} transform={p.t} fillRule={p.evenodd ? "evenodd" : undefined} />
+        ))}
       </svg>
     );
   }
@@ -308,7 +318,8 @@ function BrandMark({ make, size }: { make: string; size: keyof typeof MARK }) {
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full border-[1.5px] border-current font-semibold tracking-tight ${box} ${text[letters.length - 1]}`}
+      style={{ width: h, height: h }}
+      className={`grid shrink-0 place-items-center rounded-full border-[1.5px] border-current font-semibold tracking-tight ${text[letters.length - 1]}`}
     >
       {letters}
     </span>
