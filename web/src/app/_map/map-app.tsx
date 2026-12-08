@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchConnectorTypes, fetchOperators, fetchPoints, fetchVehicles } from "@/lib/browser-api";
-import { emptyFilters, filtersToParams, parseFilters, pointsQuery, type Filters } from "@/lib/filters";
+import { defaultFilters, filtersToParams, parseFilters, pointsQuery, type Filters } from "@/lib/filters";
 import { nearestPoint } from "@/lib/geo";
 import type { ConnectorType, Operator, Point } from "@/lib/types";
 import { rememberCar, rememberedCar, type Vehicle, type VehicleList } from "@/lib/vehicles";
@@ -227,7 +227,7 @@ export function MapApp() {
             origin={origin}
             filters={filters}
             onPick={select}
-            onClearFilters={() => changeFilters(emptyFilters)}
+            onClearFilters={() => changeFilters(defaultFilters)}
             onClose={() => setListOpen(false)}
           />
         )

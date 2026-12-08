@@ -4,15 +4,18 @@ export type Filters = {
   types: string[];
   minKw: number;
   operator: string;
-  working: boolean; // only stations confirmed working
+  working: boolean; // only stations confirmed working; on by default
   // The driver's car, by vehicle id. Choosing one sets types to the plugs
   // it fits; the API only ever sees the types.
   car: string;
 };
 
-export const emptyFilters: Filters = { types: [], minKw: 0, operator: "", working: false, car: "" };
+// The map opens on stations confirmed working. Turning that off is written
+// to the address as status=all, so the default needs no parameter.
+export const defaultFilters: Filters = { types: [], minKw: 0, operator: "", working: true, car: "" };
 
 const WORKING = "likely_working";
+const ALL = "all";
 
 export const POWER_STEPS = [0, 7, 25, 50, 100] as const;
 
@@ -28,7 +31,7 @@ export function parseFilters(p: URLSearchParams): Filters {
     types,
     minKw: (POWER_STEPS as readonly number[]).includes(kw) ? kw : 0,
     operator: /^[a-z0-9_]+$/.test(operator) ? operator : "",
-    working: p.get("status") === WORKING,
+    working: p.get("status") !== ALL,
     car: /^[a-z0-9-]{1,80}$/.test(car) ? car : "",
   };
 }
@@ -41,7 +44,7 @@ export function filtersToParams(f: Filters, current: URLSearchParams): URLSearch
   if (f.types.length) p.set("types", f.types.join(","));
   if (f.minKw) p.set("min_kw", String(f.minKw));
   if (f.operator) p.set("operator", f.operator);
-  if (f.working) p.set("status", WORKING);
+  if (!f.working) p.set("status", ALL);
   if (f.car) p.set("car", f.car);
   return p;
 }
@@ -74,6 +77,8 @@ export function nearQuery(f: Filters, lat: number, lon: number): string {
   return p.toString();
 }
 
+// hasFilters says whether the view differs from the default, so Clear has
+// something to do.
 export function hasFilters(f: Filters): boolean {
-  return f.types.length > 0 || f.minKw > 0 || f.operator !== "" || f.working || f.car !== "";
+  return f.types.length > 0 || f.minKw > 0 || f.operator !== "" || !f.working || f.car !== "";
 }

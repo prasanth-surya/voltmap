@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyFilters, filtersToParams, nearQuery, parseFilters, stationsQuery } from "./filters";
+import { defaultFilters, filtersToParams, hasFilters, nearQuery, parseFilters, stationsQuery } from "./filters";
 
 describe("parseFilters", () => {
   it("reads types, power and operator", () => {
@@ -8,10 +8,14 @@ describe("parseFilters", () => {
   });
   it("ignores values the API would reject", () => {
     const f = parseFilters(new URLSearchParams("types=ccs2,warp&min_kw=33&operator=Bad Slug&status=fine"));
-    expect(f).toEqual({ types: ["ccs2"], minKw: 0, operator: "", working: false, car: "" });
+    expect(f).toEqual({ types: ["ccs2"], minKw: 0, operator: "", working: true, car: "" });
   });
-  it("defaults to no filters", () => {
-    expect(parseFilters(new URLSearchParams())).toEqual(emptyFilters);
+  it("shows working stations by default", () => {
+    expect(parseFilters(new URLSearchParams())).toEqual(defaultFilters);
+    expect(defaultFilters.working).toBe(true);
+  });
+  it("shows every station when asked", () => {
+    expect(parseFilters(new URLSearchParams("status=all")).working).toBe(false);
   });
 });
 
@@ -25,19 +29,30 @@ describe("the car filter", () => {
     expect(parseFilters(new URLSearchParams("car=Not a car!")).car).toBe("");
   });
   it("does not send the car to the API, only its plugs", () => {
-    const q = new URLSearchParams(nearQuery({ ...emptyFilters, car: "x-1", types: ["ccs2"] }, 12.9, 77.6));
+    const q = new URLSearchParams(nearQuery({ ...defaultFilters, car: "x-1", types: ["ccs2"] }, 12.9, 77.6));
     expect(q.has("car")).toBe(false);
     expect(q.get("types")).toBe("ccs2");
+  });
+});
+
+describe("hasFilters", () => {
+  it("is false for the default view, true for anything else", () => {
+    expect(hasFilters(defaultFilters)).toBe(false);
+    expect(hasFilters({ ...defaultFilters, working: false })).toBe(true);
+    expect(hasFilters({ ...defaultFilters, minKw: 50 })).toBe(true);
   });
 });
 
 describe("filtersToParams", () => {
   it("writes only what is set, and keeps other parameters", () => {
     const p = filtersToParams(
-      { types: ["ccs2"], minKw: 0, operator: "", working: true, car: "" },
-      new URLSearchParams("station=abc&min_kw=7"),
+      { types: ["ccs2"], minKw: 0, operator: "", working: false, car: "" },
+      new URLSearchParams("station=abc&min_kw=7&status=likely_working"),
     );
-    expect(p.toString()).toBe("station=abc&types=ccs2&status=likely_working");
+    expect(p.toString()).toBe("station=abc&types=ccs2&status=all");
+  });
+  it("leaves the default out of the address", () => {
+    expect(filtersToParams(defaultFilters, new URLSearchParams("status=all")).toString()).toBe("");
   });
 });
 

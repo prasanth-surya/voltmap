@@ -1,26 +1,33 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
-import { emptyFilters, hasFilters, POWER_STEPS, type Filters } from "@/lib/filters";
+import { defaultFilters, hasFilters, POWER_STEPS, type Filters } from "@/lib/filters";
 import { formatCount, formatDistance } from "@/lib/format";
 import type { Operator } from "@/lib/types";
 import { carName, type Vehicle } from "@/lib/vehicles";
-import { CarIcon, CheckIcon, ListIcon } from "./icons";
+import { ArrowRightIcon, CarIcon, CheckIcon, CloseIcon, ListIcon, SlidersIcon } from "./icons";
 
 export type LoadState = "loading" | "ready" | "error";
 
-// Plugs most stations have stay in view; the rest fold away on a phone.
-const COMMON_TYPES = [
+// Every plug a station can list, for drivers who choose plugs rather than
+// a car.
+const PLUGS = [
   { code: "ccs2", label: "CCS2" },
   { code: "type2", label: "Type 2" },
   { code: "bharat_ac001", label: "Bharat AC" },
   { code: "bharat_dc001", label: "Bharat DC" },
-];
-const RARE_TYPES = [
   { code: "chademo", label: "CHAdeMO" },
   { code: "gbt_dc", label: "GB/T" },
   { code: "socket_15a", label: "15 A socket" },
 ];
+const plugLabel = (code: string) => PLUGS.find((p) => p.code === code)?.label ?? code;
+
+// The car's logo comes with the logo set, loaded only once a car is chosen.
+const BrandMark = dynamic(() => import("@/components/brand-mark").then((m) => m.BrandMark), {
+  ssr: false,
+  loading: () => <CarIcon className="size-6 text-muted" />,
+});
 
 type Props = {
   filters: Filters;
@@ -36,14 +43,17 @@ type Props = {
   onRetry: () => void;
   onList: () => void;
   car: Vehicle | null; // the driver's car, which decides the plugs
-  onCar: () => void; // open the car panel
+  onCar: () => void; // open the car picker
 };
 
-const chip =
-  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[15px] font-medium transition-colors duration-150 md:h-8 md:px-3 md:text-[13px]";
+const control = "h-10 md:h-8 text-[15px] md:text-[13px]";
+const chip = `inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 font-medium transition-colors duration-150 md:px-3 ${control}`;
 const chipOff = "border-border bg-card text-fg hover:border-fg/30";
 const chipOn = "border-fg bg-fg text-bg";
 
+// FilterBar is the card over the map: what is shown and for which car. The
+// car comes first, as it decides the plugs; working-only and power sit in
+// one row; plugs and operator, used less, fold under Filters.
 export function FilterBar({
   filters,
   onChange,
@@ -60,13 +70,8 @@ export function FilterBar({
   car,
   onCar,
 }: Props) {
-  // On a phone, rare plugs, power and operator fold away so the map keeps
-  // its room.
   const [more, setMore] = useState(false);
-  const folded =
-    (filters.minKw ? 1 : 0) +
-    (filters.operator ? 1 : 0) +
-    (car ? 0 : filters.types.filter((t) => RARE_TYPES.some((r) => r.code === t)).length);
+  const folded = (filters.operator ? 1 : 0) + (car ? 0 : filters.types.length);
 
   const toggleType = (code: string) =>
     onChange({
@@ -74,19 +79,10 @@ export function FilterBar({
       types: filters.types.includes(code) ? filters.types.filter((t) => t !== code) : [...filters.types, code],
     });
 
-  const typeChip = (t: { code: string; label: string }) => {
-    const on = filters.types.includes(t.code);
-    return (
-      <button key={t.code} type="button" aria-pressed={on} onClick={() => toggleType(t.code)} className={`${chip} ${on ? chipOn : chipOff}`}>
-        {t.label}
-      </button>
-    );
-  };
-
   return (
     <section
       aria-label="Find a charger"
-      className="pointer-events-auto w-full rounded-2xl border border-border bg-card shadow-[0_6px_24px_-8px_rgb(15_23_42/0.25)] md:w-[27rem]"
+      className="pointer-events-auto w-full rounded-2xl border border-border bg-card pb-3 shadow-[0_6px_24px_-8px_rgb(15_23_42/0.25)] md:w-[28rem]"
     >
       <header className="flex items-start justify-between gap-3 px-4 pt-3">
         <div className="min-w-0">
@@ -100,65 +96,79 @@ export function FilterBar({
             nearest={nearest}
             state={state}
             onRetry={onRetry}
-            onClear={() => onChange(emptyFilters)}
+            onClear={() => onChange(defaultFilters)}
             onShowNearest={onShowNearest}
           />
         </div>
         <button
           type="button"
           onClick={onList}
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 text-[15px] font-medium transition-colors duration-150 hover:bg-surface-2 md:h-8 md:text-[13px]"
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 font-medium transition-colors duration-150 hover:bg-surface-2 ${control}`}
         >
           <ListIcon className="size-[18px] md:size-4" />
           List
         </button>
       </header>
 
-      <div className="relative mt-3">
-        <div className="flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] md:flex-wrap md:overflow-visible">
-          <button type="button" onClick={onCar} className={`${chip} ${car ? chipOn : chipOff}`}>
-            <CarIcon className="size-[18px] md:size-4" />
-            {car ? carName(car) : "Your car"}
-          </button>
+      <div className="mt-3 px-4">
+        {car ? (
+          <div className="flex items-center gap-1 rounded-xl border border-border py-1 pr-1 pl-1.5">
+            <button
+              type="button"
+              onClick={onCar}
+              aria-label={`Your car: ${car.make} ${carName(car)}. Change`}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-2"
+            >
+              <span className="flex h-9 w-14 shrink-0 items-center justify-center text-fg">
+                <BrandMark make={car.make} size="md" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[15px] leading-tight font-semibold md:text-sm">{carName(car)}</span>
+                <span className="block truncate text-[13px] text-muted md:text-xs">
+                  {car.make} · fits {car.plugs.map(plugLabel).join(", ")}
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange({ ...filters, car: "", types: [] })}
+              aria-label="Remove your car"
+              className="grid size-10 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg md:size-9"
+            >
+              <CloseIcon className="size-[18px]" />
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
-            aria-pressed={filters.working}
-            onClick={() => onChange({ ...filters, working: !filters.working })}
-            className={`${chip} ${filters.working ? chipOn : chipOff}`}
+            onClick={onCar}
+            className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-2/50 px-2.5 py-2 text-left transition-colors duration-150 hover:border-fg/30"
           >
-            <CheckIcon className="size-4" />
-            Working
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-card text-fg shadow-sm">
+              <CarIcon className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] leading-tight font-semibold md:text-sm">Choose your car</span>
+              <span className="block text-[13px] text-muted md:text-xs">See only the chargers it can use</span>
+            </span>
+            <ArrowRightIcon className="size-4 shrink-0 text-muted" />
           </button>
-          {/* A car decides the plugs, so the plug chips step aside. */}
-          {!car && (
-            <>
-              <span className="mx-0.5 w-px shrink-0 self-stretch bg-border" aria-hidden="true" />
-              <div role="group" aria-label="Plug" className="contents">
-                {COMMON_TYPES.map(typeChip)}
-                <span className="contents max-md:hidden">{RARE_TYPES.map(typeChip)}</span>
-              </div>
-            </>
-          )}
-          <button
-            type="button"
-            aria-expanded={more}
-            aria-controls="more-filters"
-            onClick={() => setMore((m) => !m)}
-            className={`${chip} md:hidden ${more || folded ? "border-fg/40 bg-surface-2 text-fg" : chipOff}`}
-          >
-            More filters{folded > 0 && <span className="text-muted">· {folded}</span>}
-          </button>
-          <span className="w-4 shrink-0 md:hidden" aria-hidden="true" />
-        </div>
+        )}
       </div>
 
-      <div id="more-filters" className={`flex-wrap items-center gap-2 px-4 pt-2 md:flex ${more ? "flex" : "hidden"}`}>
-        {!car && (
-          <div role="group" aria-label="More plugs" className="flex w-full flex-wrap gap-1.5 md:hidden">
-            {RARE_TYPES.map(typeChip)}
-          </div>
-        )}
-        <div role="group" aria-label="Minimum power" className="flex h-10 flex-1 rounded-lg bg-surface-2 p-0.5 md:h-8 md:flex-none">
+      {/* One row on a wide screen. On a phone, Working and Filters share a
+          row and the power steps take the full width below. */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2 px-4">
+        <button
+          type="button"
+          aria-pressed={filters.working}
+          onClick={() => onChange({ ...filters, working: !filters.working })}
+          className={`${chip} ${filters.working ? chipOn : chipOff}`}
+        >
+          <CheckIcon className="size-4" />
+          Working
+        </button>
+        <div role="group" aria-label="Minimum power" className={`flex rounded-full bg-surface-2 p-0.5 max-md:order-last max-md:w-full ${control}`}>
           {POWER_STEPS.map((kw) => {
             const on = filters.minKw === kw;
             return (
@@ -167,7 +177,7 @@ export function FilterBar({
                 type="button"
                 aria-pressed={on}
                 onClick={() => onChange({ ...filters, minKw: kw })}
-                className={`flex-1 rounded-md px-2.5 text-[15px] whitespace-nowrap tabular-nums transition-colors duration-150 md:text-[13px] ${
+                className={`rounded-full px-2.5 whitespace-nowrap tabular-nums transition-colors duration-150 max-md:flex-1 md:px-2 ${
                   on ? "bg-card font-medium text-fg shadow-sm" : "text-muted hover:text-fg"
                 }`}
               >
@@ -176,26 +186,66 @@ export function FilterBar({
             );
           })}
         </div>
-        <label className="sr-only" htmlFor="operator">
-          Operator
-        </label>
-        <select
-          id="operator"
-          value={filters.operator}
-          onChange={(e) => onChange({ ...filters, operator: e.target.value })}
-          className="h-10 min-w-36 flex-1 rounded-lg border border-border bg-card px-2 text-[15px] text-fg md:h-8 md:text-[13px]"
+        <button
+          type="button"
+          aria-expanded={more}
+          aria-controls="more-filters"
+          onClick={() => setMore((m) => !m)}
+          className={`${chip} ${more ? "border-fg/40 bg-surface-2 text-fg" : chipOff}`}
         >
-          <option value="">All operators</option>
-          {operators
-            .filter((o) => o.stations > 0)
-            .map((o) => (
-              <option key={o.slug} value={o.slug}>
-                {o.name} ({formatCount(o.stations)})
-              </option>
-            ))}
-        </select>
+          <SlidersIcon className="size-4" />
+          Filters
+          {folded > 0 && (
+            <span className="grid min-w-5 place-items-center rounded-full bg-fg px-1 text-[11px] leading-5 font-semibold text-bg tabular-nums">
+              {folded}
+            </span>
+          )}
+        </button>
       </div>
-      <div className="h-3.5" aria-hidden="true" />
+
+      {more && (
+        <div id="more-filters" className="mx-4 mt-3 space-y-3 border-t border-border pt-3">
+          {car ? (
+            <p className="text-[13px] text-muted md:text-xs">Plugs come from your car. Remove it to choose plugs yourself.</p>
+          ) : (
+            <div role="group" aria-labelledby="plug-label">
+              <p id="plug-label" className="mb-1.5 text-[13px] font-medium text-muted md:text-xs">
+                Plug
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {PLUGS.map((t) => {
+                  const on = filters.types.includes(t.code);
+                  return (
+                    <button key={t.code} type="button" aria-pressed={on} onClick={() => toggleType(t.code)} className={`${chip} ${on ? chipOn : chipOff}`}>
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div>
+            <label htmlFor="operator" className="mb-1.5 block text-[13px] font-medium text-muted md:text-xs">
+              Operator
+            </label>
+            <select
+              id="operator"
+              value={filters.operator}
+              onChange={(e) => onChange({ ...filters, operator: e.target.value })}
+              className={`w-full rounded-lg border border-border bg-card px-2 text-fg ${control}`}
+            >
+              <option value="">All operators</option>
+              {operators
+                .filter((o) => o.stations > 0)
+                .map((o) => (
+                  <option key={o.slug} value={o.slug}>
+                    {o.name} ({formatCount(o.stations)})
+                  </option>
+                ))}
+            </select>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -276,7 +326,7 @@ function Summary({
     <p className={`${line} tabular-nums`} aria-live="polite">
       {filters.working
         ? inView === total
-          ? `${formatCount(total)} stations`
+          ? `${formatCount(total)} confirmed working`
           : `${formatCount(inView)} here · ${formatCount(total)} in India`
         : inView === total
           ? `${formatCount(total)} stations · ${formatCount(working)} confirmed working`

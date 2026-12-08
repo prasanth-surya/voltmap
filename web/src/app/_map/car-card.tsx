@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/brand-mark";
 import { socWindow, carName, type Vehicle } from "@/lib/vehicles";
 
 export const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -41,8 +42,11 @@ export function CarCard({ car: v, typeName, onRemove }: { car: Vehicle; typeName
     <div className="rounded-2xl bg-surface-2 px-4 py-3.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-muted">{v.make}</p>
-          <p className="font-semibold">{carName(v)}</p>
+          <p className="flex items-center gap-2 text-xs text-muted">
+            <BrandMark make={v.make} size="sm" />
+            {v.make}
+          </p>
+          <p className="mt-1 text-lg leading-tight font-semibold tracking-tight">{carName(v)}</p>
           {v.trims && <p className="text-xs text-muted">{v.trims}</p>}
           <p className="mt-0.5 text-sm text-muted">
             {[
