@@ -67,12 +67,7 @@ func NewRouter(d Deps) http.Handler {
 		r.Get("/connector-types", h.connectorTypes)
 		r.Get("/operators", h.operators)
 		r.Get("/sources", h.sources)
-		// The car list changes only with a release, so browsers may keep it
-		// for an hour.
-		r.Get("/vehicles", func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Cache-Control", "public, max-age=3600")
-			writeJSON(w, http.StatusOK, d.Vehicles)
-		})
+		r.Get("/vehicles", vehiclesHandler(d.Vehicles))
 	})
 	return r
 }

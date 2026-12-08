@@ -8,8 +8,8 @@ import type { VehicleList } from "./vehicles";
 // rewrite in development.
 const base = "/api/v1";
 
-async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(base + path, { signal });
+async function getJSON<T>(path: string, signal?: AbortSignal, cache?: RequestCache): Promise<T> {
+  const res = await fetch(base + path, { signal, cache });
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -32,8 +32,11 @@ export async function fetchConnectorTypes(): Promise<ConnectorType[]> {
   return (await getJSON<{ connector_types: ConnectorType[] }>("/connector-types")).connector_types;
 }
 
+// fetchVehicles always checks with the server, so a browser that kept an
+// older list (one cached for an hour before the API sent an ETag) gets the
+// current one; an unchanged list comes back as a small 304.
 export function fetchVehicles(): Promise<VehicleList> {
-  return getJSON<VehicleList>("/vehicles");
+  return getJSON<VehicleList>("/vehicles", undefined, "no-cache");
 }
 
 export async function fetchOperators(): Promise<Operator[]> {
